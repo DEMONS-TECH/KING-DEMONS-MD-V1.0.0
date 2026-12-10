@@ -3,119 +3,77 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Admin Profile | KING DEMONS MD</title>
+
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/profile.css">
 </head>
 
 <body>
 
-    <div class="dashboard-container">
+    <main class="profile-container">
 
-        <header class="dashboard-header">
-            <img src="/assets/logo.png" alt="KING DEMONS MD Logo">
+        <header class="profile-header">
+            <img src="/assets/logo.png" alt="KING DEMONS MD">
 
-            <div>
-                <h1>ADMIN PROFILE</h1>
-                <p>KING DEMONS MD V1.0.0</p>
-            </div>
+            <h1>ADMIN PROFILE</h1>
+            <p>KING DEMONS MD V1.0.0</p>
         </header>
 
-        <main class="dashboard-content">
+        <section class="profile-card">
+            <h2>Bot Information</h2>
 
-            <section class="dashboard-card">
-                <h2>Bot Information</h2>
-
-                <p><strong>Bot Name:</strong>
-                    <span id="profileBotName">Loading...</span>
-                </p>
-
-                <p><strong>Prefix:</strong>
-                    <span id="profilePrefix">Loading...</span>
-                </p>
-
-                <p><strong>Language:</strong>
-                    <span id="profileLanguage">Loading...</span>
-                </p>
-
-                <p><strong>Bot Mode:</strong>
-                    <span id="profileMode">Loading...</span>
-                </p>
-            </section>
-
-            <section class="dashboard-card">
-                <h2>Administrator Information</h2>
-
-                <p><strong>Owner Name:</strong>
-                    <span id="profileOwnerName">Loading...</span>
-                </p>
-
-                <p><strong>Owner Number:</strong>
-                    <span id="profileOwnerNumber">Loading...</span>
-                </p>
-
-                <p><strong>Role:</strong> Administrator</p>
-
-                <p><strong>Panel:</strong> KING DEMONS MD</p>
-            </section>
-
-            <div class="profile-actions">
-                <a href="/">Back to Dashboard</a>
-                <a href="/setting">Bot Settings</a>
+            <div class="profile-info">
+                <strong>Bot Name</strong>
+                <span id="profileBotName">Loading...</span>
             </div>
 
-            <p id="profileMessage"></p>
+            <div class="profile-info">
+                <strong>Prefix</strong>
+                <span id="profilePrefix">Loading...</span>
+            </div>
 
-        </main>
+            <div class="profile-info">
+                <strong>Language</strong>
+                <span id="profileLanguage">Loading...</span>
+            </div>
 
-    </div>
+            <div class="profile-info">
+                <strong>Bot Mode</strong>
+                <span id="profileMode">Loading...</span>
+            </div>
+        </section>
 
-    <script>
-        async function loadProfile() {
-            const message = document.getElementById("profileMessage");
+        <section class="profile-card">
+            <h2>Administrator Information</h2>
 
-            try {
-                const response = await fetch("/api/settings", {
-                    method: "GET",
-                    credentials: "same-origin"
-                });
+            <div class="profile-info">
+                <strong>Owner Name</strong>
+                <span id="profileOwnerName">Loading...</span>
+            </div>
 
-                if (response.status === 401) {
-                    window.location.href = "/login";
-                    return;
-                }
+            <div class="profile-info">
+                <strong>Owner Number</strong>
+                <span id="profileOwnerNumber">Loading...</span>
+            </div>
 
-                if (!response.ok) {
-                    throw new Error("Unable to load profile");
-                }
+            <div class="profile-info">
+                <strong>Role</strong>
+                <span>Administrator</span>
+            </div>
+        </section>
 
-                const result = await response.json();
-                const settings = result.settings || result;
+        <nav class="profile-actions">
+            <a href="/">Dashboard</a>
+            <a href="/setting">Bot Settings</a>
+        </nav>
 
-                document.getElementById("profileBotName").textContent =
-                    settings.botName || "Not configured";
+        <p id="profileMessage"></p>
 
-                document.getElementById("profilePrefix").textContent =
-                    settings.prefix || "!";
+    </main>
 
-                document.getElementById("profileLanguage").textContent =
-                    settings.language || "ht";
-
-                document.getElementById("profileMode").textContent =
-                    settings.mode || "private";
-
-                document.getElementById("profileOwnerName").textContent =
-                    settings.ownerName || "Not configured";
-
-                document.getElementById("profileOwnerNumber").textContent =
-                    settings.ownerNumber || "Not configured";
-
-            } catch (error) {
-                message.textContent =
-                    "Error loading profile. Please try again.";
-            }
-        }
-
-<script src="/profile.js"></script>
+    <script src="/profile.js"></script>
 
 </body>
 </html>
