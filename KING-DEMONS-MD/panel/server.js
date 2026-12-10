@@ -294,6 +294,21 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+// CHECK ADMIN SESSION
+app.get("/api/session", (req, res) => {
+    if (req.session && req.session.isAdmin === true) {
+        return res.json({
+            success: true,
+            authenticated: true
+        });
+    }
+
+    return res.status(401).json({
+        success: false,
+        authenticated: false
+    });
+});
+
 // GET SETTINGS - PROTECTED
 app.get("/api/settings", requireAdmin, (req, res) => {
     res.json({
