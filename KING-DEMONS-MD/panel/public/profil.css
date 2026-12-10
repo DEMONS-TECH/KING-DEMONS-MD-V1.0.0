@@ -1,0 +1,126 @@
+/* =================================
+   KING DEMONS MD
+   ADMIN PROFILE STYLES
+================================= */
+
+.profile-container {
+    width: 100%;
+    max-width: 900px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+.profile-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.profile-header img {
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+    border-radius: 50%;
+    border: 2px solid #ff0000;
+    padding: 5px;
+}
+
+.profile-header h1 {
+    color: #ff2020;
+    margin-top: 15px;
+    font-size: 26px;
+}
+
+.profile-header p {
+    color: #aaa;
+}
+
+.profile-card {
+    background: rgba(15, 15, 15, 0.95);
+    border: 1px solid #8b0000;
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 0 15px rgba(255, 0, 0, 0.12);
+}
+
+.profile-card h2 {
+    color: #ff3030;
+    border-bottom: 1px solid #550000;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+}
+
+.profile-info {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 12px 0;
+    border-bottom: 1px solid #292929;
+    color: #eee;
+    overflow-wrap: anywhere;
+}
+
+.profile-info:last-child {
+    border-bottom: none;
+}
+
+.profile-info span {
+    color: #ff5555;
+    text-align: right;
+}
+
+.profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.profile-actions a {
+    display: inline-block;
+    background: #a00000;
+    color: white;
+    text-decoration: none;
+    padding: 12px 18px;
+    border-radius: 8px;
+    transition: 0.3s;
+}
+
+.profile-actions a:hover {
+    background: #ff2020;
+    transform: translateY(-2px);
+}
+
+#profileMessage {
+    color: #ff5555;
+    text-align: center;
+    margin-top: 15px;
+}
+
+@media (max-width: 600px) {
+    .profile-container {
+        margin: 15px auto;
+        padding: 12px;
+    }
+
+    .profile-card {
+        padding: 16px;
+    }
+
+    .profile-info {
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .profile-info span {
+        text-align: left;
+    }
+
+    .profile-actions {
+        flex-direction: column;
+    }
+
+    .profile-actions a {
+        text-align: center;
+    }
+}
