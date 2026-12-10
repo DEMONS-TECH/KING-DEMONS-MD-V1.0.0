@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>KING DEMONS MD | Dashboard</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Background Video -->
+    <video class="background-video" autoplay muted loop playsinline>
+        <source src="/media/panel-background.mp4" type="video/mp4">
+    </video>
+
+    <div class="background-overlay"></div>
+
+    <!-- Background Music -->
+    <audio id="panelMusic" loop>
+        <source src="/media/panel-music.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Main Layout -->
+    <div class="panel-container">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <img src="/assets/logo.png" alt="KING DEMONS Logo">
+
+                <div>
+                    <h2>KING DEMONS</h2>
+                    <span>MD CONTROL PANEL</span>
+                </div>
+            </div>
+
+            <nav class="navigation">
+
+                <a href="/" class="nav-link active">
+                    <span>⌂</span>
+                    Dashboard
+                </a>
+
+                <a href="/setting" class="nav-link">
+                    <span>⚙</span>
+                    Settings
+                </a>
+
+                <a href="#statistics" class="nav-link">
+                    <span>▤</span>
+                    Statistics
+                </a>
+
+                <a href="#system" class="nav-link">
+                    <span>◈</span>
+                    System
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <span class="online-dot"></span>
+                SYSTEM ONLINE
+            </div>
+
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <!-- Header -->
+            <header class="topbar">
+
+                <div>
+                    <p class="welcome-label">WELCOME BACK</p>
+                    <h1>KING DEMONS MD</h1>
+                </div>
+
+                <button id="musicButton" class="music-button">
+                    ♫ Music OFF
+                </button>
+
+            </header>
+
+            <!-- Welcome -->
+            <section class="welcome-card">
+
+                <div>
+                    <span class="tag">DEMONS-TECH</span>
+
+                    <h2>Control Your Bot</h2>
+
+                    <p>
+                        Welcome to KING DEMONS MD V1.0.0.
+                        Manage your WhatsApp bot from one place.
+                    </p>
+
+                    <a href="/setting" class="primary-button">
+                        Open Settings →
+                    </a>
+                </div>
+
+                <img
+                    src="/assets/logo.png"
+                    alt="KING DEMONS MD"
+                    class="welcome-logo"
+                >
+
+            </section>
+
+            <!-- Statistics -->
+            <section id="statistics" class="statistics-grid">
+
+                <article class="stat-card">
+                    <span class="stat-icon">◈</span>
+                    <p>Bot Status</p>
+                    <h2 id="botStatus">Checking...</h2>
+                </article>
+
+                <article class="stat-card">
+                    <span class="stat-icon">⚙</span>
+                    <p>Panel Status</p>
+                    <h2 id="panelStatus">ONLINE</h2>
+                </article>
+
+                <article class="stat-card">
+                    <span class="stat-icon">♛</span>
+                    <p>Bot Version</p>
+                    <h2 id="botVersion">1.0.0</h2>
+                </article>
+
+            </section>
+
+            <!-- Quick Actions -->
+            <section class="content-section">
+
+                <div class="section-heading">
+                    <h2>Quick Actions</h2>
+                    <p>Manage your bot quickly.</p>
+                </div>
+
+                <div class="actions-grid">
+
+                    <a href="/setting" class="action-card">
+                        <span>⚙</span>
+                        <h3>Settings</h3>
+                        <p>Configure bot preferences.</p>
+                    </a>
+
+                    <a href="#system" class="action-card">
+                        <span>◈</span>
+                        <h3>System</h3>
+                        <p>Check panel information.</p>
+                    </a>
+
+                </div>
+
+            </section>
+
+            <!-- System -->
+            <section id="system" class="system-card">
+
+                <h2>System Information</h2>
+
+                <p>
+                    <strong>Bot:</strong> KING DEMONS MD
+                </p>
+
+                <p>
+                    <strong>Developer:</strong> DEMONS-TECH
+                </p>
+
+                <p>
+                    <strong>Version:</strong> 1.0.0
+                </p>
+
+                <p>
+                    <strong>Panel:</strong> Web Dashboard
+                </p>
+
+            </section>
+
+            <footer class="footer">
+                © 2026 KING DEMONS MD — Powered by DEMONS-TECH
+            </footer>
+
+        </main>
+
+    </div>
+
+    <script src="app.js"></script>
+
+</body>
+</html>
