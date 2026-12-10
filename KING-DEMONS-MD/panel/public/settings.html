@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>KING DEMONS MD - Settings</title>
+
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+
+    <!-- BACKGROUND -->
+    <video class="background-video" autoplay muted loop playsinline>
+        <source src="/media/panel-background.mp4" type="video/mp4">
+    </video>
+
+    <div class="background-overlay"></div>
+
+    <!-- PANEL -->
+    <div class="panel-container">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <div class="brand">
+                <img src="/assets/logo.png" alt="KING DEMONS Logo">
+
+                <div>
+                    <h2>KING DEMONS</h2>
+                    <span>DEMONS-TECH</span>
+                </div>
+            </div>
+
+            <nav class="navigation">
+
+                <a href="/" class="nav-link">
+                    <span>🏠</span>
+                    Dashboard
+                </a>
+
+                <a href="/setting" class="nav-link active">
+                    <span>⚙️</span>
+                    Settings
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <span class="online-dot"></span>
+                KING DEMONS MD V1.0.0
+            </div>
+
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <p class="welcome-label">CONTROL PANEL</p>
+                    <h1>Bot Settings</h1>
+                </div>
+
+                <a href="/" class="primary-button">
+                    Back to Dashboard
+                </a>
+            </header>
+
+            <!-- GENERAL SETTINGS -->
+            <section class="settings-container">
+
+                <div class="settings-card">
+
+                    <h3>🤖 General Configuration</h3>
+
+                    <label for="botName">Bot Name</label>
+                    <input
+                        type="text"
+                        id="botName"
+                        placeholder="KING DEMONS MD"
+                    >
+
+                    <label for="botPrefix">Command Prefix</label>
+                    <input
+                        type="text"
+                        id="botPrefix"
+                        placeholder="."
+                        maxlength="5"
+                    >
+
+                    <label for="botLanguage">Default Language</label>
+
+                    <select id="botLanguage">
+                        <option value="en">English</option>
+                        <option value="fr">French</option>
+                        <option value="ht">Haitian Creole</option>
+                        <option value="es">Spanish</option>
+                    </select>
+
+                </div>
+
+                <!-- OWNER SETTINGS -->
+                <div class="settings-card">
+
+                    <h3>👑 Owner Configuration</h3>
+
+                    <label for="ownerName">Owner Name</label>
+                    <input
+                        type="text"
+                        id="ownerName"
+                        placeholder="DEMONS-TECH"
+                    >
+
+                    <label for="ownerNumber">Owner WhatsApp Number</label>
+                    <input
+                        type="tel"
+                        id="ownerNumber"
+                        placeholder="509XXXXXXXX"
+                    >
+
+                </div>
+
+                <!-- BOT MODE -->
+                <div class="settings-card">
+
+                    <h3>🔐 Bot Mode</h3>
+
+                    <label for="botMode">Select Bot Mode</label>
+
+                    <select id="botMode">
+                        <option value="public">Public Mode</option>
+                        <option value="private">Private Mode</option>
+                    </select>
+
+                </div>
+
+                <!-- SAVE BUTTON -->
+                <div class="settings-card">
+
+                    <button
+                        type="button"
+                        class="primary-button"
+                        id="saveSettings"
+                    >
+                        💾 Save Settings
+                    </button>
+
+                    <p id="settingsMessage" aria-live="polite"></p>
+
+                </div>
+
+            </section>
+
+            <footer class="footer">
+                KING DEMONS MD © 2026 | DEMONS-TECH
+            </footer>
+
+        </main>
+
+    </div>
+
+    <script src="/settings.js"></script>
+
+</body>
+</html>
