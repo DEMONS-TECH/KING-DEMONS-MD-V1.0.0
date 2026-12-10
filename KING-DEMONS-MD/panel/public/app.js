@@ -1,10 +1,9 @@
 /* =========================================
    KING DEMONS MD V1.0.0
-   WEB CONTROL PANEL - APP.JS
+   DASHBOARD APP
    DEMONS-TECH
 ========================================= */
 
-// PANEL CONFIGURATION
 const PANEL_CONFIG = {
     name: "KING DEMONS MD",
     version: "1.0.0",
@@ -12,36 +11,37 @@ const PANEL_CONFIG = {
     refreshInterval: 15000
 };
 
-// SELECT HTML ELEMENTS
+// HTML ELEMENTS
 const botStatus = document.getElementById("botStatus");
 const panelStatus = document.getElementById("panelStatus");
 const botVersion = document.getElementById("botVersion");
 
 const musicButton = document.getElementById("musicButton");
 const panelMusic = document.getElementById("panelMusic");
+const logoutButton = document.getElementById("logoutButton");
 
-// CHECK PANEL STATUS
+// UPDATE PANEL STATUS
 function setPanelStatus(status) {
-    if (!panelStatus) return;
-
-    panelStatus.textContent = status;
+    if (panelStatus) {
+        panelStatus.textContent = status;
+    }
 }
 
-// CHECK BOT STATUS
+// UPDATE BOT STATUS
 function setBotStatus(status) {
-    if (!botStatus) return;
-
-    botStatus.textContent = status;
+    if (botStatus) {
+        botStatus.textContent = status;
+    }
 }
 
-// UPDATE BOT VERSION
+// UPDATE VERSION
 function setBotVersion(version) {
-    if (!botVersion) return;
-
-    botVersion.textContent = version || PANEL_CONFIG.version;
+    if (botVersion) {
+        botVersion.textContent = version || PANEL_CONFIG.version;
+    }
 }
 
-// FETCH PANEL HEALTH
+// CHECK PANEL HEALTH
 async function checkPanelHealth() {
     try {
         const response = await fetch(
@@ -53,26 +53,23 @@ async function checkPanelHealth() {
         );
 
         if (!response.ok) {
-            throw new Error("Panel API response error");
+            throw new Error("Panel health check failed.");
         }
 
         const data = await response.json();
 
-        if (data.success) {
-            setPanelStatus("ONLINE");
-            setBotStatus(data.bot || "ONLINE");
-            setBotVersion(data.version);
-
-            return data;
+        if (!data.success) {
+            throw new Error("Invalid health response.");
         }
 
-        throw new Error("Panel health check failed");
+        setPanelStatus("ONLINE");
+        setBotStatus(data.bot || "ONLINE");
+        setBotVersion(data.version);
+
+        return data;
 
     } catch (error) {
-        console.error(
-            "[KING DEMONS] Health error:",
-            error.message
-        );
+        console.error("[KING DEMONS]", error.message);
 
         setPanelStatus("OFFLINE");
         setBotStatus("UNKNOWN");
@@ -81,7 +78,7 @@ async function checkPanelHealth() {
     }
 }
 
-// MUSIC PLAYER
+// MUSIC BUTTON
 function updateMusicButton(isPlaying) {
     if (!musicButton) return;
 
@@ -90,11 +87,9 @@ function updateMusicButton(isPlaying) {
         : "▶ Play Music";
 }
 
+// TOGGLE MUSIC
 async function toggleMusic() {
-    if (!panelMusic) {
-        console.error("Panel music element not found.");
-        return;
-    }
+    if (!panelMusic) return;
 
     if (panelMusic.paused) {
         try {
@@ -102,11 +97,7 @@ async function toggleMusic() {
             updateMusicButton(true);
 
         } catch (error) {
-            console.error(
-                "[KING DEMONS] Music error:",
-                error.message
-            );
-
+            console.error("[MUSIC]", error.message);
             updateMusicButton(false);
         }
 
@@ -116,7 +107,7 @@ async function toggleMusic() {
     }
 }
 
-// MUSIC BUTTON EVENT
+// MUSIC EVENTS
 if (musicButton && panelMusic) {
     musicButton.addEventListener("click", toggleMusic);
 
@@ -131,7 +122,53 @@ if (musicButton && panelMusic) {
     updateMusicButton(false);
 }
 
-// REFRESH PANEL INFORMATION
+// ADMIN LOGOUT
+async function logoutAdmin() {
+    if (!confirm("Are you sure you want to logout?")) {
+        return;
+    }
+
+    if (logoutButton) {
+        logoutButton.disabled = true;
+        logoutButton.textContent = "Logging out...";
+    }
+
+    try {
+        const response = await fetch("/api/logout", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "Logout failed."
+            );
+        }
+
+        window.location.replace("/login");
+
+    } catch (error) {
+        console.error("[LOGOUT]", error.message);
+
+        alert("Unable to logout. Please try again.");
+
+        if (logoutButton) {
+            logoutButton.disabled = false;
+            logoutButton.textContent = "🚪 Logout";
+        }
+    }
+}
+
+// LOGOUT BUTTON EVENT
+if (logoutButton) {
+    logoutButton.addEventListener("click", logoutAdmin);
+}
+
+// REFRESH DASHBOARD
 async function refreshDashboard() {
     await checkPanelHealth();
 }
@@ -139,7 +176,7 @@ async function refreshDashboard() {
 // START DASHBOARD
 async function startDashboard() {
     console.log(
-        "KING DEMONS MD V1.0.0 - Dashboard Started"
+        "KING DEMONS MD - Dashboard Started"
     );
 
     await refreshDashboard();
@@ -150,7 +187,7 @@ async function startDashboard() {
     );
 }
 
-// RUN WHEN PAGE LOADS
+// INITIALIZE
 if (document.readyState === "loading") {
     document.addEventListener(
         "DOMContentLoaded",
