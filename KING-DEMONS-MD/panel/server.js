@@ -434,6 +434,22 @@ app.get("/profile.html", requireAdmin, (req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, "profile.html"));
 });
 
+/* =================================
+   ABOUT PAGE ROUTE
+================================= */
+
+app.get("/about", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "about.html")
+    );
+});
+
+app.get("/about.html", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "about.html")
+    );
+});
+
 // PUBLIC CSS AND JAVASCRIPT
 app.use(express.static(PUBLIC_DIR, {
     index: false,
