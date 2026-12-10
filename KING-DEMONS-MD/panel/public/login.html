@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>KING DEMONS MD - Admin Login</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <style>
+        .login-wrapper {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 400px;
+            padding: 35px;
+            text-align: center;
+            background: rgba(12, 12, 12, 0.96);
+            border: 1px solid rgba(229, 9, 20, 0.4);
+            border-radius: 18px;
+            box-shadow: 0 0 35px rgba(229, 9, 20, 0.12);
+        }
+
+        .login-logo {
+            width: 100px;
+            height: 100px;
+            object-fit: contain;
+            margin-bottom: 18px;
+        }
+
+        .login-card h1 {
+            font-size: 22px;
+            margin-bottom: 8px;
+        }
+
+        .login-card .subtitle {
+            color: #999;
+            font-size: 13px;
+            margin-bottom: 28px;
+        }
+
+        .login-card label {
+            display: block;
+            text-align: left;
+            font-size: 13px;
+            margin-bottom: 9px;
+        }
+
+        .login-card input {
+            width: 100%;
+            padding: 14px;
+            color: white;
+            background: #1b1b1b;
+            border: 1px solid #333;
+            border-radius: 9px;
+            outline: none;
+            margin-bottom: 18px;
+        }
+
+        .login-card input:focus {
+            border-color: #e50914;
+        }
+
+        .login-card button {
+            width: 100%;
+            padding: 14px;
+            color: white;
+            background: #e50914;
+            border: none;
+            border-radius: 9px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .login-card button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        #loginMessage {
+            min-height: 20px;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        .login-footer {
+            color: #777;
+            font-size: 11px;
+            margin-top: 25px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <video class="background-video" autoplay muted loop playsinline>
+        <source src="/media/panel-background.mp4" type="video/mp4">
+    </video>
+
+    <div class="background-overlay"></div>
+
+    <main class="login-wrapper">
+
+        <section class="login-card">
+
+            <img
+                src="/assets/logo.png"
+                alt="KING DEMONS MD Logo"
+                class="login-logo"
+            >
+
+            <h1>KING DEMONS MD</h1>
+
+            <p class="subtitle">
+                DEMONS-TECH | Administrator Access
+            </p>
+
+            <form id="loginForm">
+
+                <label for="adminPassword">
+                    Administrator Password
+                </label>
+
+                <input
+                    type="password"
+                    id="adminPassword"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <button type="submit" id="loginButton">
+                    LOGIN
+                </button>
+
+                <p id="loginMessage" aria-live="polite"></p>
+
+            </form>
+
+            <p class="login-footer">
+                KING DEMONS MD V1.0.0<br>
+                Authorized access only
+            </p>
+
+        </section>
+
+    </main>
+
+    <script>
+        const loginForm = document.getElementById("loginForm");
+        const passwordInput = document.getElementById("adminPassword");
+        const loginButton = document.getElementById("loginButton");
+        const loginMessage = document.getElementById("loginMessage");
+
+        loginForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const password = passwordInput.value;
+
+            if (!password) {
+                loginMessage.textContent = "Enter your password.";
+                loginMessage.style.color = "#ff5252";
+                return;
+            }
+
+            loginButton.disabled = true;
+            loginButton.textContent = "CONNECTING...";
+
+            try {
+                const response = await fetch("/api/login", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ password })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || "Login failed."
+                    );
+                }
+
+                loginMessage.textContent = "Login successful!";
+                loginMessage.style.color = "#00d084";
+
+                window.location.href = "/";
+
+            } catch (error) {
+                loginMessage.textContent = error.message;
+                loginMessage.style.color = "#ff5252";
+
+            } finally {
+                loginButton.disabled = false;
+                loginButton.textContent = "LOGIN";
+                passwordInput.value = "";
+            }
+        });
+    </script>
+
+</body>
+</html>
