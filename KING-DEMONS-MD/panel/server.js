@@ -1,12 +1,14 @@
 /* =========================================
    KING DEMONS MD V1.0.0
-   PANEL SERVER
+   SECURE CONTROL PANEL SERVER
    DEMONS-TECH
 ========================================= */
 
 const express = require("express");
+const session = require("express-session");
 const path = require("path");
 const fs = require("fs");
+const crypto = require("crypto");
 
 const app = express();
 
@@ -14,23 +16,47 @@ const PORT = process.env.PANEL_PORT || 3000;
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 const ASSETS_DIR = path.join(__dirname, "../assets");
-
 const DATA_DIR = path.join(__dirname, "data");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 
-// MIDDLEWARE
-app.use(express.json({ limit: "20kb" }));
+// SECURITY CONFIGURATION
+const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
+const SESSION_SECRET = process.env.PANEL_SESSION_SECRET;
 
-app.use(express.static(PUBLIC_DIR));
-
-app.use("/media", express.static(__dirname));
-
-app.use("/assets", express.static(ASSETS_DIR));
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
 
 // CREATE DATA DIRECTORY
 if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
 }
+
+// MIDDLEWARE
+app.disable("x-powered-by");
+
+app.use(express.json({ limit: "20kb" }));
+
+app.use(express.urlencoded({
+    extended: false,
+    limit: "10kb"
+}));
+
+// SESSION CONFIGURATION
+app.use(session({
+    name: "kingdemons.sid",
+
+    secret: SESSION_SECRET || "development-only-secret-change-me",
+
+    resave: false,
+
+    saveUninitialized: false,
+
+    cookie: {
+        httpOnly: true,
+        secure: IS_PRODUCTION,
+        sameSite: "strict",
+        maxAge: 1000 * 60 * 60 * 6
+    }
+}));
 
 // DEFAULT SETTINGS
 const DEFAULT_SETTINGS = {
@@ -52,18 +78,19 @@ function readSettings() {
             );
         }
 
-        const data = fs.readFileSync(
+        const content = fs.readFileSync(
             SETTINGS_FILE,
             "utf8"
         );
 
         return {
             ...DEFAULT_SETTINGS,
-            ...JSON.parse(data)
+            ...JSON.parse(content)
         };
 
     } catch (error) {
         console.error("[PANEL] Read error:", error.message);
+
         return { ...DEFAULT_SETTINGS };
     }
 }
@@ -77,17 +104,187 @@ function writeSettings(settings) {
     );
 }
 
-// DASHBOARD
-app.get("/", (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, "index.html"));
+// AUTHENTICATION MIDDLEWARE
+function requireAdmin(req, res, next) {
+    if (req.session && req.session.isAdmin === true) {
+        return next();
+    }
+
+    if (req.path.startsWith("/api/")) {
+        return res.status(401).json({
+            success: false,
+            message: "Administrator login required."
+        });
+    }
+
+    return res.redirect("/login");
+}
+
+// LOGIN ATTEMPT LIMITER
+const loginAttempts = new Map();
+
+const MAX_ATTEMPTS = 5;
+const LOCK_TIME = 15 * 60 * 1000;
+
+function getClientKey(req) {
+    // Do not trust forwarded IP headers unless
+    // trusted proxy configuration is explicitly set.
+    return req.socket.remoteAddress || "unknown";
+}
+
+// SAFE PASSWORD COMPARISON
+function verifyPassword(input, stored) {
+    const inputHash = crypto
+        .createHash("sha256")
+        .update(input)
+        .digest();
+
+    const storedHash = crypto
+        .createHash("sha256")
+        .update(stored)
+        .digest();
+
+    return crypto.timingSafeEqual(
+        inputHash,
+        storedHash
+    );
+}
+
+// LOGIN PAGE
+app.get("/login", (req, res) => {
+    if (req.session.isAdmin === true) {
+        return res.redirect("/");
+    }
+
+    res.sendFile(
+        path.join(PUBLIC_DIR, "login.html")
+    );
 });
 
-// SETTINGS PAGE
-app.get("/setting", (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, "setting.html"));
+// LOGIN API
+app.post("/api/login", async (req, res) => {
+    const key = getClientKey(req);
+    const now = Date.now();
+
+    const attempts = loginAttempts.get(key);
+
+    if (attempts && attempts.blockedUntil > now) {
+        return res.status(429).json({
+            success: false,
+            message: "Too many attempts. Try again later."
+        });
+    }
+
+    if (!PANEL_PASSWORD || !SESSION_SECRET) {
+        return res.status(503).json({
+            success: false,
+            message: "Panel security is not configured."
+        });
+    }
+
+    const password = req.body?.password;
+
+    if (
+        typeof password !== "string" ||
+        password.length === 0 ||
+        password.length > 200
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid password."
+        });
+    }
+
+    if (!verifyPassword(password, PANEL_PASSWORD)) {
+        const current = attempts || {
+            count: 0,
+            blockedUntil: 0
+        };
+
+        current.count += 1;
+
+        if (current.count >= MAX_ATTEMPTS) {
+            current.count = 0;
+            current.blockedUntil = now + LOCK_TIME;
+        }
+
+        loginAttempts.set(key, current);
+
+        return res.status(401).json({
+            success: false,
+            message: "Incorrect administrator password."
+        });
+    }
+
+    loginAttempts.delete(key);
+
+    try {
+        // CREATE A NEW SESSION AFTER LOGIN
+        await new Promise((resolve, reject) => {
+            req.session.regenerate(error => {
+                if (error) return reject(error);
+                resolve();
+            });
+        });
+
+        req.session.isAdmin = true;
+
+        await new Promise((resolve, reject) => {
+            req.session.save(error => {
+                if (error) return reject(error);
+                resolve();
+            });
+        });
+
+        return res.json({
+            success: true,
+            message: "Login successful."
+        });
+
+    } catch (error) {
+        console.error("[PANEL] Session error:", error.message);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to create administrator session."
+        });
+    }
 });
 
-// HEALTH CHECK
+// LOGOUT API
+app.post("/api/logout", requireAdmin, (req, res) => {
+    req.session.destroy(error => {
+        if (error) {
+            return res.status(500).json({
+                success: false,
+                message: "Logout failed."
+            });
+        }
+
+        res.clearCookie("kingdemons.sid");
+
+        return res.json({
+            success: true,
+            message: "Logged out successfully."
+        });
+    });
+});
+
+// DASHBOARD - PROTECTED
+app.get("/", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "index.html")
+    );
+});
+
+// SETTINGS PAGE - PROTECTED
+app.get("/setting", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "setting.html")
+    );
+});
+
+// HEALTH CHECK - PUBLIC
 app.get("/api/health", (req, res) => {
     res.json({
         success: true,
@@ -97,16 +294,16 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-// GET SETTINGS
-app.get("/api/settings", (req, res) => {
+// GET SETTINGS - PROTECTED
+app.get("/api/settings", requireAdmin, (req, res) => {
     res.json({
         success: true,
         settings: readSettings()
     });
 });
 
-// SAVE SETTINGS
-app.post("/api/settings", (req, res) => {
+// SAVE SETTINGS - PROTECTED
+app.post("/api/settings", requireAdmin, (req, res) => {
     const {
         botName,
         prefix,
@@ -171,9 +368,68 @@ app.post("/api/settings", (req, res) => {
     }
 });
 
-// SERVER ERROR HANDLER
+// BLOCK DIRECT ACCESS TO PROTECTED HTML FILES
+app.use((req, res, next) => {
+    const protectedFiles = [
+        "/index.html",
+        "/setting.html"
+    ];
+
+    if (protectedFiles.includes(req.path)) {
+        return res.redirect("/login");
+    }
+
+    next();
+});
+
+// PUBLIC CSS AND JAVASCRIPT
+app.use(express.static(PUBLIC_DIR, {
+    index: false,
+    dotfiles: "deny"
+}));
+
+// SERVE ONLY APPROVED MEDIA FILES
+app.get("/media/:filename", (req, res, next) => {
+    const allowedFiles = [
+        "panel-background.mp4",
+        "panel-music.mp3"
+    ];
+
+    if (!allowedFiles.includes(req.params.filename)) {
+        return res.sendStatus(404);
+    }
+
+    res.sendFile(
+        path.join(__dirname, req.params.filename),
+        error => {
+            if (error && !res.headersSent) {
+                next(error);
+            }
+        }
+    );
+});
+
+// LOGO
+app.use("/assets", express.static(ASSETS_DIR, {
+    dotfiles: "deny",
+    index: false
+}));
+
+// 404 HANDLER
+app.use((req, res) => {
+    res.status(404).json({
+        success: false,
+        message: "Page not found."
+    });
+});
+
+// ERROR HANDLER
 app.use((error, req, res, next) => {
-    console.error("[PANEL] Server error:", error.message);
+    console.error("[PANEL] Error:", error.message);
+
+    if (res.headersSent) {
+        return next(error);
+    }
 
     res.status(500).json({
         success: false,
@@ -183,10 +439,29 @@ app.use((error, req, res, next) => {
 
 // START SERVER
 if (require.main === module) {
+    if (!PANEL_PASSWORD || !SESSION_SECRET) {
+        console.error(
+            "[PANEL] Missing PANEL_PASSWORD or PANEL_SESSION_SECRET."
+        );
+
+        process.exit(1);
+    }
+
+    if (
+        PANEL_PASSWORD.length < 12 ||
+        SESSION_SECRET.length < 32
+    ) {
+        console.error(
+            "[PANEL] Password must be at least 12 characters and session secret at least 32 characters."
+        );
+
+        process.exit(1);
+    }
+
     app.listen(PORT, "0.0.0.0", () => {
         console.log("--------------------------------");
         console.log(" KING DEMONS MD CONTROL PANEL");
-        console.log(" DEMONS-TECH");
+        console.log(" SECURE ADMIN LOGIN ENABLED");
         console.log(` PORT: ${PORT}`);
         console.log("--------------------------------");
     });
