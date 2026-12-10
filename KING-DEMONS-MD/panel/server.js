@@ -397,6 +397,24 @@ app.use((req, res, next) => {
     next();
 });
 
+/* =================================
+   ADMIN PROFILE ROUTE
+================================= */
+
+app.get("/profile", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "profile.html")
+    );
+});
+
+/* Protect direct HTML file access */
+
+app.get("/profile.html", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "profile.html")
+    );
+});
+
 // PUBLIC CSS AND JAVASCRIPT
 app.use(express.static(PUBLIC_DIR, {
     index: false,
