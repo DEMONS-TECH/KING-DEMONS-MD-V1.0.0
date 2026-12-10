@@ -1,0 +1,99 @@
+/* =================================
+   KING DEMONS MD
+   ABOUT PAGE DESIGN
+================================= */
+
+.about-container {
+    width: 100%;
+    max-width: 900px;
+    margin: 35px auto;
+    padding: 20px;
+}
+
+.about-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.about-header img {
+    width: 110px;
+    height: 110px;
+    object-fit: contain;
+    border-radius: 50%;
+    border: 2px solid #ff2020;
+    padding: 6px;
+    box-shadow: 0 0 20px rgba(255, 0, 0, 0.25);
+}
+
+.about-header h1 {
+    color: #ff3030;
+    margin-top: 15px;
+}
+
+.about-header p {
+    color: #aaa;
+}
+
+.about-card {
+    background: rgba(12, 12, 12, 0.96);
+    border: 1px solid #790000;
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 0 15px rgba(255, 0, 0, 0.10);
+}
+
+.about-card h2 {
+    color: #ff3030;
+    border-bottom: 1px solid #550000;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+}
+
+.about-card p {
+    color: #ddd;
+    line-height: 1.8;
+}
+
+.about-card strong {
+    color: #ff5555;
+}
+
+.about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.about-actions a {
+    background: #a00000;
+    color: white;
+    text-decoration: none;
+    padding: 12px 18px;
+    border-radius: 8px;
+    transition: 0.3s;
+}
+
+.about-actions a:hover {
+    background: #ff2020;
+}
+
+@media (max-width: 600px) {
+    .about-container {
+        padding: 12px;
+        margin: 15px auto;
+    }
+
+    .about-card {
+        padding: 16px;
+    }
+
+    .about-actions {
+        flex-direction: column;
+    }
+
+    .about-actions a {
+        text-align: center;
+    }
+}
