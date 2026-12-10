@@ -415,6 +415,25 @@ app.get("/profile.html", requireAdmin, (req, res) => {
     );
 });
 
+/* =================================
+   PROTECT PRIVATE HTML FILES
+================================= */
+
+// Protect dashboard HTML
+app.get("/index.html", requireAdmin, (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, "index.html"));
+});
+
+// Protect settings HTML
+app.get("/setting.html", requireAdmin, (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, "setting.html"));
+});
+
+// Protect profile HTML
+app.get("/profile.html", requireAdmin, (req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, "profile.html"));
+});
+
 // PUBLIC CSS AND JAVASCRIPT
 app.use(express.static(PUBLIC_DIR, {
     index: false,
