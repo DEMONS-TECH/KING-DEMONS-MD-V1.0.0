@@ -1,30 +1,22 @@
+
 /**
  * Service intelligent de réaction automatique aux statuts WhatsApp.
  * Les emojis sont chargés depuis le dossier assets.
  */
 
+"use strict";
+
 const emojisDisponibles = require("../assets/reactionEmojis");
 
-constructor(options = {}) {
-    const parametres = lireParametresReaction();
+const fs = require("fs");
+const path = require("path");
 
-    this.socket = options.socket || null;
-    this.aiService = options.aiService || null;
+const FICHIER_PARAMETRES = path.join(
+    __dirname,
+    "../panel/data/settings.json"
+);
 
-    this.enabled = parametres.enabled === true;
-
-    this.mode = ["ai", "random"].includes(parametres.mode)
-        ? parametres.mode
-        : "ai";
-
-    this.cooldown = Math.min(
-        60000,
-        Math.max(1000, Number(parametres.cooldown) || 3000)
-    );
-
-    this.derniereReaction = new Map();
-}
-
+// READ PANEL SETTINGS
 function lireParametresReaction() {
     try {
         const donnees = JSON.parse(
@@ -47,10 +39,22 @@ function lireParametresReaction() {
 
 class AIReactionService {
     constructor(options = {}) {
+        const parametres = lireParametresReaction();
+
         this.socket = options.socket || null;
         this.aiService = options.aiService || null;
-        this.enabled = options.enabled !== false;
-        this.cooldown = options.cooldown || 3000;
+
+        this.enabled = parametres.enabled === true;
+
+        this.mode = ["ai", "random"].includes(parametres.mode)
+            ? parametres.mode
+            : "ai";
+
+        this.cooldown = Math.min(
+            60000,
+            Math.max(1000, Number(parametres.cooldown) || 3000)
+        );
+
         this.derniereReaction = new Map();
     }
 
@@ -63,7 +67,10 @@ class AIReactionService {
     }
 
     choisirEmojiAleatoire() {
-        if (!Array.isArray(emojisDisponibles) || emojisDisponibles.length === 0) {
+        if (
+            !Array.isArray(emojisDisponibles) ||
+            emojisDisponibles.length === 0
+        ) {
             return "❤️";
         }
 
@@ -75,12 +82,14 @@ class AIReactionService {
     }
 
     async choisirEmoji(contenu) {
+
+        // RANDOM MODE
+        if (this.mode === "random") {
+            return this.choisirEmojiAleatoire();
+        }
+
         if (
-if (this.mode === "random") {
-    return 
-this.choisirEmojiAleatoire();
-         }
-         if !this.aiService ||
+            !this.aiService ||
             typeof this.aiService.generate !== "function"
         ) {
             return this.choisirEmojiAleatoire();
@@ -150,7 +159,10 @@ Règles :
         try {
             const cle = message.key;
 
-            if (cle.remoteJid !== "status@broadcast" || cle.fromMe) {
+            if (
+                cle.remoteJid !== "status@broadcast" ||
+                cle.fromMe
+            ) {
                 return false;
             }
 
@@ -184,7 +196,9 @@ Règles :
             this.derniereReaction.set(identifiant, maintenant);
             this.derniereReaction.set(participant, maintenant);
 
-            console.log(`[AI REACTION] Réaction envoyée : ${emoji}`);
+            console.log(
+                `[AI REACTION] Réaction envoyée : ${emoji}`
+            );
 
             return emoji;
 
@@ -198,22 +212,23 @@ Règles :
         }
     }
 
-actualiserParametres() {
-    const parametres = lireParametresReaction();
+    // REFRESH SETTINGS FROM PANEL
+    actualiserParametres() {
+        const parametres = lireParametresReaction();
 
-    this.enabled = parametres.enabled === true;
+        this.enabled = parametres.enabled === true;
 
-    this.mode = ["ai", "random"].includes(parametres.mode)
-        ? parametres.mode
-        : "ai";
+        this.mode = ["ai", "random"].includes(parametres.mode)
+            ? parametres.mode
+            : "ai";
 
-    this.cooldown = Math.min(
-        60000,
-        Math.max(1000, Number(parametres.cooldown) || 3000)
-    );
+        this.cooldown = Math.min(
+            60000,
+            Math.max(1000, Number(parametres.cooldown) || 3000)
+        );
 
-    return this.statut();
-}
+        return this.statut();
+    }
 
     activer() {
         this.enabled = true;
@@ -223,14 +238,17 @@ actualiserParametres() {
         this.enabled = false;
     }
 
- statut() {
-    return {
-        active: this.enabled,
-        mode: this.mode,
-        cooldown: this.cooldown,
-        nombreEmojis: emojisDisponibles.length,
-        intelligenceArtificielle: Boolean(this.aiService)
-    };
+    statut() {
+        return {
+            active: this.enabled,
+            mode: this.mode,
+            cooldown: this.cooldown,
+            nombreEmojis: Array.isArray(emojisDisponibles)
+                ? emojisDisponibles.length
+                : 0,
+            intelligenceArtificielle: Boolean(this.aiService)
+        };
+    }
 }
 
 module.exports = AIReactionService;
