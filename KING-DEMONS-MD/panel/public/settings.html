@@ -136,6 +136,47 @@
 
                 </div>
 
+
+                <!-- AI AUTO REACTION -->
+                <div class="settings-card">
+
+                    <h3>🤖 AI AUTO REACTION</h3>
+
+                    <label for="autoReactionEnabled">
+                        <input
+                            type="checkbox"
+                            id="autoReactionEnabled"
+                        >
+                        Activer les réactions automatiques
+                    </label>
+
+                    <label for="autoReactionMode">
+                        Mode de réaction
+                    </label>
+
+                    <select id="autoReactionMode">
+                        <option value="ai">
+                            Intelligence artificielle
+                        </option>
+                        <option value="random">
+                            Sélection aléatoire
+                        </option>
+                    </select>
+
+                    <label for="autoReactionCooldown">
+                        Délai entre les réactions (ms)
+                    </label>
+
+                    <input
+                        type="number"
+                        id="autoReactionCooldown"
+                        min="1000"
+                        max="60000"
+                        value="3000"
+                    >
+
+                </div>
+
                 <!-- SAVE BUTTON -->
                 <div class="settings-card">
 
