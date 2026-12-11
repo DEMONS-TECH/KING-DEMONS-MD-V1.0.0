@@ -5,6 +5,34 @@
 
 const emojisDisponibles = require("../assets/reactionEmojis");
 
+const fs = require("fs");
+const path = require("path");
+
+const FICHIER_PARAMETRES = path.join(
+    __dirname,
+    "../panel/data/settings.json"
+);
+
+function lireParametresReaction() {
+    try {
+        const donnees = JSON.parse(
+            fs.readFileSync(FICHIER_PARAMETRES, "utf8")
+        );
+
+        return donnees.autoReaction || {
+            enabled: false,
+            mode: "ai",
+            cooldown: 3000
+        };
+    } catch (erreur) {
+        return {
+            enabled: false,
+            mode: "ai",
+            cooldown: 3000
+        };
+    }
+}
+
 class AIReactionService {
     constructor(options = {}) {
         this.socket = options.socket || null;
