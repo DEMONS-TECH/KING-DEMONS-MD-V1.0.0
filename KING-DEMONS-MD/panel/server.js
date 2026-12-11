@@ -459,8 +459,15 @@ app.get("/index.html", requireAdmin, (req, res) => {
 });
 
 // Protect settings HTML
+app.get("/settings.html", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "settings.html")
+    );
+});
+
+// Legacy settings route
 app.get("/setting.html", requireAdmin, (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, "setting.html"));
+    res.redirect("/setting");
 });
 
 // Protect profile HTML
