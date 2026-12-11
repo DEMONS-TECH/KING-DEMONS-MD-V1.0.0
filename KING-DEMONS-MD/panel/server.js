@@ -1,39 +1,67 @@
+
 /* =========================================
    KING DEMONS MD V1.0.0
    SECURE CONTROL PANEL SERVER
    DEMONS-TECH
 ========================================= */
 
-const express = require("express");
-const session = require("express-session");
+"use strict";
+
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 
+// LOAD ENVIRONMENT VARIABLES
+require("dotenv").config({
+    path: path.join(__dirname, "../.env")
+});
+
+const express = require("express");
+const session = require("express-session");
+
 const app = express();
 
-const PORT = process.env.PANEL_PORT || 3000;
+// HOSTING PORT FIRST
+const PORT = Number(
+    process.env.PORT ||
+    process.env.PANEL_PORT ||
+    3000
+);
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 const ASSETS_DIR = path.join(__dirname, "../assets");
-const DATA_DIR = path.join(__dirname, "data");
+
+// OPTIONAL PERSISTENT DATA DIRECTORY
+const DATA_DIR = process.env.PANEL_DATA_DIR
+    ? path.resolve(process.env.PANEL_DATA_DIR)
+    : path.join(__dirname, "data");
+
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 
 // SECURITY CONFIGURATION
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
 const SESSION_SECRET = process.env.PANEL_SESSION_SECRET;
 
-const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const IS_PRODUCTION =
+    process.env.NODE_ENV === "production";
 
 // CREATE DATA DIRECTORY
 if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-// MIDDLEWARE
+// EXPRESS CONFIGURATION
 app.disable("x-powered-by");
 
-app.use(express.json({ limit: "20kb" }));
+// TRUST HOSTING PROXY IN PRODUCTION
+if (IS_PRODUCTION) {
+    app.set("trust proxy", 1);
+}
+
+// MIDDLEWARE
+app.use(express.json({
+    limit: "20kb"
+}));
 
 app.use(express.urlencoded({
     extended: false,
@@ -80,7 +108,8 @@ function readSettings() {
         if (!fs.existsSync(SETTINGS_FILE)) {
             fs.writeFileSync(
                 SETTINGS_FILE,
-                JSON.stringify(DEFAULT_SETTINGS, null, 2)
+                JSON.stringify(DEFAULT_SETTINGS, null, 2),
+                "utf8"
             );
         }
 
@@ -95,7 +124,10 @@ function readSettings() {
         };
 
     } catch (error) {
-        console.error("[PANEL] Read error:", error.message);
+        console.error(
+            "[PANEL] Read error:",
+            error.message
+        );
 
         return { ...DEFAULT_SETTINGS };
     }
@@ -133,8 +165,6 @@ const MAX_ATTEMPTS = 5;
 const LOCK_TIME = 15 * 60 * 1000;
 
 function getClientKey(req) {
-    // Do not trust forwarded IP headers unless
-    // trusted proxy configuration is explicitly set.
     return req.socket.remoteAddress || "unknown";
 }
 
@@ -225,7 +255,6 @@ app.post("/api/login", async (req, res) => {
     loginAttempts.delete(key);
 
     try {
-        // CREATE A NEW SESSION AFTER LOGIN
         await new Promise((resolve, reject) => {
             req.session.regenerate(error => {
                 if (error) return reject(error);
@@ -248,7 +277,10 @@ app.post("/api/login", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("[PANEL] Session error:", error.message);
+        console.error(
+            "[PANEL] Session error:",
+            error.message
+        );
 
         return res.status(500).json({
             success: false,
@@ -366,7 +398,8 @@ app.post("/api/settings", requireAdmin, (req, res) => {
         typeof reaction === "object" &&
         !Array.isArray(reaction)
         ? reaction
-        : currentSettings.autoReaction || DEFAULT_SETTINGS.autoReaction;
+        : currentSettings.autoReaction ||
+          DEFAULT_SETTINGS.autoReaction;
 
     cleanSettings.autoReaction = {
         enabled: reactionSettings.enabled === true,
@@ -407,7 +440,10 @@ app.post("/api/settings", requireAdmin, (req, res) => {
         });
 
     } catch (error) {
-        console.error("[PANEL] Save error:", error.message);
+        console.error(
+            "[PANEL] Save error:",
+            error.message
+        );
 
         return res.status(500).json({
             success: false,
@@ -441,21 +477,15 @@ app.get("/profile", requireAdmin, (req, res) => {
     );
 });
 
-/* Protect direct HTML file access */
-
-app.get("/profile.html", requireAdmin, (req, res) => {
-    res.sendFile(
-        path.join(PUBLIC_DIR, "profile.html")
-    );
-});
-
 /* =================================
    PROTECT PRIVATE HTML FILES
 ================================= */
 
 // Protect dashboard HTML
 app.get("/index.html", requireAdmin, (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, "index.html"));
+    res.sendFile(
+        path.join(PUBLIC_DIR, "index.html")
+    );
 });
 
 // Protect settings HTML
@@ -472,7 +502,9 @@ app.get("/setting.html", requireAdmin, (req, res) => {
 
 // Protect profile HTML
 app.get("/profile.html", requireAdmin, (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, "profile.html"));
+    res.sendFile(
+        path.join(PUBLIC_DIR, "profile.html")
+    );
 });
 
 /* =================================
@@ -534,7 +566,10 @@ app.use((req, res) => {
 
 // ERROR HANDLER
 app.use((error, req, res, next) => {
-    console.error("[PANEL] Error:", error.message);
+    console.error(
+        "[PANEL] Error:",
+        error.message
+    );
 
     if (res.headersSent) {
         return next(error);
@@ -572,6 +607,7 @@ if (require.main === module) {
         console.log(" KING DEMONS MD CONTROL PANEL");
         console.log(" SECURE ADMIN LOGIN ENABLED");
         console.log(` PORT: ${PORT}`);
+        console.log(` DATA: ${DATA_DIR}`);
         console.log("--------------------------------");
     });
 }
