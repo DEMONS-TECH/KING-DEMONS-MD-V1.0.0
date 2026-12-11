@@ -65,7 +65,13 @@ const DEFAULT_SETTINGS = {
     language: "ht",
     ownerName: "DEMONS-TECH",
     ownerNumber: "",
-    mode: "public"
+    mode: "public",
+
+    autoReaction: {
+        enabled: false,
+        mode: "ai",
+        cooldown: 3000
+    }
 };
 
 // READ SETTINGS
@@ -349,6 +355,33 @@ app.post("/api/settings", requireAdmin, (req, res) => {
         ownerName: ownerName.trim().slice(0, 50),
         ownerNumber: ownerNumber.trim(),
         mode
+    };
+
+    // AUTO REACTION SETTINGS
+    const currentSettings = readSettings();
+
+    const reaction = req.body?.autoReaction;
+
+    const reactionSettings = reaction &&
+        typeof reaction === "object" &&
+        !Array.isArray(reaction)
+        ? reaction
+        : currentSettings.autoReaction || DEFAULT_SETTINGS.autoReaction;
+
+    cleanSettings.autoReaction = {
+        enabled: reactionSettings.enabled === true,
+
+        mode: ["ai", "random"].includes(reactionSettings.mode)
+            ? reactionSettings.mode
+            : "ai",
+
+        cooldown: Math.min(
+            60000,
+            Math.max(
+                1000,
+                Number(reactionSettings.cooldown) || 3000
+            )
+        )
     };
 
     if (
