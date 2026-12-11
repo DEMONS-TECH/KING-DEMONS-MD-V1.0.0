@@ -50,6 +50,11 @@ async function startConnection() {
             generateHighQualityLinkPreview: false
         });
 
+// CONNECT AI REACTION SERVICE
+aiReactionService.definirSocket(socket);
+
+console.log('❤️ AI REACTION SERVICE CONNECTED');
+
         socket.ev.on('creds.update', saveCreds);
 
         socket.ev.on('connection.update', async (update) => {
@@ -123,20 +128,33 @@ async function startConnection() {
             }
         });
 
-        socket.ev.on('messages.upsert', async ({ messages, type }) => {
-            if (type !== 'notify') return;
+ socket.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
 
-            for (const message of messages) {
-                try {
-                    await messageHandler(socket, message);
-                } catch (error) {
-                    console.error(
-                        '❌ Message Handler Error:',
-                        error
-                    );
-                }
+    for (const message of messages) {
+        try {
+            // WHATSAPP STATUS AUTO REACTION
+            if (
+                message?.key?.remoteJid === 'status@broadcast'
+            ) {
+                aiReactionService.actualiserParametres();
+
+                await aiReactionService.reagirAuStatut(message);
+
+                continue;
             }
-        });
+
+            // NORMAL MESSAGE HANDLER
+            await messageHandler(socket, message);
+
+        } catch (error) {
+            console.error(
+                '❌ Message Handler Error:',
+                error
+            );
+        }
+    }
+});
 
         return socket;
 
