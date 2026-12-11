@@ -70,7 +70,11 @@ async function messageHandler(sock, message) {
         );
 
         // Chaje sistèm command lan
-        const { executeCommand } = require('./commandLoader');
+        const {
+    executeCommand
+} = require('../commands');
+
+await executeCommand(context);
 
         await executeCommand(context);
 
