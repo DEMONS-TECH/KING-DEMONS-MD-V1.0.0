@@ -286,7 +286,7 @@ app.get("/", requireAdmin, (req, res) => {
 // SETTINGS PAGE - PROTECTED
 app.get("/setting", requireAdmin, (req, res) => {
     res.sendFile(
-        path.join(PUBLIC_DIR, "setting.html")
+        path.join(PUBLIC_DIR, "settings.html")
     );
 });
 
@@ -420,7 +420,8 @@ app.post("/api/settings", requireAdmin, (req, res) => {
 app.use((req, res, next) => {
     const protectedFiles = [
         "/index.html",
-        "/setting.html"
+        "/setting.html",
+        "/settings.html"
     ];
 
     if (protectedFiles.includes(req.path)) {
