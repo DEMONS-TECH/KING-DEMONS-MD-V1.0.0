@@ -5,13 +5,25 @@
 
 const emojisDisponibles = require("../assets/reactionEmojis");
 
-const fs = require("fs");
-const path = require("path");
+constructor(options = {}) {
+    const parametres = lireParametresReaction();
 
-const FICHIER_PARAMETRES = path.join(
-    __dirname,
-    "../panel/data/settings.json"
-);
+    this.socket = options.socket || null;
+    this.aiService = options.aiService || null;
+
+    this.enabled = parametres.enabled === true;
+
+    this.mode = ["ai", "random"].includes(parametres.mode)
+        ? parametres.mode
+        : "ai";
+
+    this.cooldown = Math.min(
+        60000,
+        Math.max(1000, Number(parametres.cooldown) || 3000)
+    );
+
+    this.derniereReaction = new Map();
+}
 
 function lireParametresReaction() {
     try {
@@ -64,7 +76,11 @@ class AIReactionService {
 
     async choisirEmoji(contenu) {
         if (
-            !this.aiService ||
+if (this.mode === "random") {
+    return 
+this.choisirEmojiAleatoire();
+         }
+         if !this.aiService ||
             typeof this.aiService.generate !== "function"
         ) {
             return this.choisirEmojiAleatoire();
@@ -182,6 +198,23 @@ Règles :
         }
     }
 
+actualiserParametres() {
+    const parametres = lireParametresReaction();
+
+    this.enabled = parametres.enabled === true;
+
+    this.mode = ["ai", "random"].includes(parametres.mode)
+        ? parametres.mode
+        : "ai";
+
+    this.cooldown = Math.min(
+        60000,
+        Math.max(1000, Number(parametres.cooldown) || 3000)
+    );
+
+    return this.statut();
+}
+
     activer() {
         this.enabled = true;
     }
@@ -190,13 +223,14 @@ Règles :
         this.enabled = false;
     }
 
-    statut() {
-        return {
-            active: this.enabled,
-            nombreEmojis: emojisDisponibles.length,
-            intelligenceArtificielle: Boolean(this.aiService)
-        };
-    }
+ statut() {
+    return {
+        active: this.enabled,
+        mode: this.mode,
+        cooldown: this.cooldown,
+        nombreEmojis: emojisDisponibles.length,
+        intelligenceArtificielle: Boolean(this.aiService)
+    };
 }
 
 module.exports = AIReactionService;
