@@ -2,6 +2,8 @@
 
 const config = require('../config');
 
+const { executeCommand } = require('../commands');
+
 async function messageHandler(sock, message) {
     try {
         if (!message || !message.message) return;
@@ -70,11 +72,6 @@ async function messageHandler(sock, message) {
         );
 
         // Chaje sistèm command lan
-        const {
-    executeCommand
-} = require('../commands');
-
-await executeCommand(context);
 
         await executeCommand(context);
 
