@@ -21,6 +21,14 @@ const aiReactionService = new AIReactionService({
     aiService
 });
 
+// STATUS REPLY SERVICE
+const StatusReplyService =
+    require('../service/statusReplyService');
+
+const statusReplyService = new StatusReplyService({
+    aiService
+});
+
 let socket = null;
 let reconnecting = false;
 let pairingRequested = false;
@@ -54,6 +62,11 @@ async function startConnection() {
 aiReactionService.definirSocket(socket);
 
 console.log('❤️ AI REACTION SERVICE CONNECTED');
+
+// CONNECT STATUS REPLY SERVICE
+statusReplyService.setSocket(socket);
+
+console.log('💬 STATUS REPLY SERVICE CONNECTED');
 
         socket.ev.on('creds.update', saveCreds);
 
@@ -133,17 +146,20 @@ console.log('❤️ AI REACTION SERVICE CONNECTED');
 
     for (const message of messages) {
         try {
-            // WHATSAPP STATUS AUTO REACTION
-            if (
-                message?.key?.remoteJid === 'status@broadcast'
-            ) {
-                aiReactionService.actualiserParametres();
+// WHATSAPP STATUS SERVICES
+if (
+    message?.key?.remoteJid === 'status@broadcast'
+) {
+    // AUTO STATUS REACTION
+    aiReactionService.actualiserParametres();
 
-                await aiReactionService.reagirAuStatut(message);
+    await aiReactionService.reagirAuStatut(message);
 
-                continue;
-            }
+    // AUTO STATUS REPLY
+    await statusReplyService.replyToStatus(message);
 
+    continue;
+}
             // NORMAL MESSAGE HANDLER
             await messageHandler(socket, message);
 
