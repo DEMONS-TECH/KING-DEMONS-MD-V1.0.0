@@ -31,12 +31,18 @@ const PORT = Number(
 const PUBLIC_DIR = path.join(__dirname, "public");
 const ASSETS_DIR = path.join(__dirname, "../assets");
 
-// OPTIONAL PERSISTENT DATA DIRECTORY
+// DATA DIRECTORY
+const LEGACY_DATA_DIR = path.join(__dirname, "data");
+
 const DATA_DIR = process.env.PANEL_DATA_DIR
     ? path.resolve(process.env.PANEL_DATA_DIR)
-    : path.join(__dirname, "data");
+    : LEGACY_DATA_DIR;
 
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
+const LEGACY_SETTINGS_FILE = path.join(
+    LEGACY_DATA_DIR,
+    "settings.json"
+);
 
 // SECURITY CONFIGURATION
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
@@ -48,6 +54,22 @@ const IS_PRODUCTION =
 // CREATE DATA DIRECTORY
 if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+// PRESERVE EXISTING SETTINGS
+// If a persistent directory is configured,
+// copy the old settings only when the new file does not exist.
+if (
+    SETTINGS_FILE !== LEGACY_SETTINGS_FILE &&
+    !fs.existsSync(SETTINGS_FILE) &&
+    fs.existsSync(LEGACY_SETTINGS_FILE)
+) {
+    fs.copyFileSync(
+        LEGACY_SETTINGS_FILE,
+        SETTINGS_FILE
+    );
+
+    console.log("[PANEL] Existing settings migrated.");
 }
 
 // EXPRESS CONFIGURATION
@@ -118,9 +140,16 @@ function readSettings() {
             "utf8"
         );
 
+        const savedSettings = JSON.parse(content);
+
         return {
             ...DEFAULT_SETTINGS,
-            ...JSON.parse(content)
+            ...savedSettings,
+
+            autoReaction: {
+                ...DEFAULT_SETTINGS.autoReaction,
+                ...(savedSettings.autoReaction || {})
+            }
         };
 
     } catch (error) {
@@ -255,6 +284,7 @@ app.post("/api/login", async (req, res) => {
     loginAttempts.delete(key);
 
     try {
+        // CREATE A NEW SESSION AFTER LOGIN
         await new Promise((resolve, reject) => {
             req.session.regenerate(error => {
                 if (error) return reject(error);
@@ -452,16 +482,18 @@ app.post("/api/settings", requireAdmin, (req, res) => {
     }
 });
 
-// BLOCK DIRECT ACCESS TO PROTECTED HTML FILES
+// PROTECT DIRECT ACCESS TO PRIVATE HTML FILES
 app.use((req, res, next) => {
     const protectedFiles = [
         "/index.html",
         "/setting.html",
-        "/settings.html"
+        "/settings.html",
+        "/profile.html",
+        "/about.html"
     ];
 
     if (protectedFiles.includes(req.path)) {
-        return res.redirect("/login");
+        return requireAdmin(req, res, next);
     }
 
     next();
@@ -477,34 +509,34 @@ app.get("/profile", requireAdmin, (req, res) => {
     );
 });
 
+// PROTECT PROFILE HTML
+app.get("/profile.html", requireAdmin, (req, res) => {
+    res.sendFile(
+        path.join(PUBLIC_DIR, "profile.html")
+    );
+});
+
 /* =================================
    PROTECT PRIVATE HTML FILES
 ================================= */
 
-// Protect dashboard HTML
+// PROTECT DASHBOARD HTML
 app.get("/index.html", requireAdmin, (req, res) => {
     res.sendFile(
         path.join(PUBLIC_DIR, "index.html")
     );
 });
 
-// Protect settings HTML
+// PROTECT SETTINGS HTML
 app.get("/settings.html", requireAdmin, (req, res) => {
     res.sendFile(
         path.join(PUBLIC_DIR, "settings.html")
     );
 });
 
-// Legacy settings route
+// LEGACY SETTINGS ROUTE
 app.get("/setting.html", requireAdmin, (req, res) => {
     res.redirect("/setting");
-});
-
-// Protect profile HTML
-app.get("/profile.html", requireAdmin, (req, res) => {
-    res.sendFile(
-        path.join(PUBLIC_DIR, "profile.html")
-    );
 });
 
 /* =================================
