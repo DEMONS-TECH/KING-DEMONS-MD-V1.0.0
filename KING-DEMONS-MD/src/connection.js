@@ -12,6 +12,15 @@ const config = require('../config');
 
 const messageHandler = require('./messageHandler');
 
+const aiService = require('../service/ai');
+
+const AIReactionService =
+    require('../service/aiReactionService');
+
+const aiReactionService = new AIReactionService({
+    aiService
+});
+
 let socket = null;
 let reconnecting = false;
 let pairingRequested = false;
