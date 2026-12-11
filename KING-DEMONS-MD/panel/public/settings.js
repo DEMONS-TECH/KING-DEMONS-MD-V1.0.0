@@ -1,3 +1,4 @@
+
 /* =========================================
    KING DEMONS MD V1.0.0
    SETTINGS MANAGER
@@ -11,6 +12,12 @@ const settingsElements = {
     ownerName: document.getElementById("ownerName"),
     ownerNumber: document.getElementById("ownerNumber"),
     botMode: document.getElementById("botMode"),
+
+    // AI AUTO REACTION
+    autoReactionEnabled: document.getElementById("autoReactionEnabled"),
+    autoReactionMode: document.getElementById("autoReactionMode"),
+    autoReactionCooldown: document.getElementById("autoReactionCooldown"),
+
     saveButton: document.getElementById("saveSettings"),
     message: document.getElementById("settingsMessage")
 };
@@ -42,7 +49,22 @@ function getSettingsData() {
 
         ownerNumber: settingsElements.ownerNumber.value.trim(),
 
-        mode: settingsElements.botMode.value
+        mode: settingsElements.botMode.value,
+
+        // AI AUTO REACTION
+        autoReaction: {
+            enabled: settingsElements.autoReactionEnabled.checked,
+
+            mode: settingsElements.autoReactionMode.value,
+
+            cooldown: Math.min(
+                60000,
+                Math.max(
+                    1000,
+                    Number(settingsElements.autoReactionCooldown.value) || 3000
+                )
+            )
+        }
     };
 }
 
@@ -76,6 +98,20 @@ function validateSettings(settings) {
         return "Invalid bot mode.";
     }
 
+    const allowedReactionModes = ["ai", "random"];
+
+    if (!allowedReactionModes.includes(settings.autoReaction.mode)) {
+        return "Invalid auto reaction mode.";
+    }
+
+    if (
+        !Number.isFinite(settings.autoReaction.cooldown) ||
+        settings.autoReaction.cooldown < 1000 ||
+        settings.autoReaction.cooldown > 60000
+    ) {
+        return "Auto reaction cooldown must be between 1000 and 60000 ms.";
+    }
+
     return null;
 }
 
@@ -97,25 +133,37 @@ async function loadSettings() {
             throw new Error("Settings data unavailable.");
         }
 
-        const settings = result.settings;
+        const data = result.settings;
 
         settingsElements.botName.value =
-            settings.botName || "KING DEMONS MD";
+            data.botName || "KING DEMONS MD";
 
         settingsElements.botPrefix.value =
-            settings.prefix || ".";
+            data.prefix || ".";
 
         settingsElements.botLanguage.value =
-            settings.language || "en";
+            data.language || "ht";
 
         settingsElements.ownerName.value =
-            settings.ownerName || "DEMONS-TECH";
+            data.ownerName || "DEMONS-TECH";
 
         settingsElements.ownerNumber.value =
-            settings.ownerNumber || "";
+            data.ownerNumber || "";
 
         settingsElements.botMode.value =
-            settings.mode || "public";
+            data.mode || "public";
+
+        // LOAD AI AUTO REACTION SETTINGS
+        const reaction = data.autoReaction || {};
+
+        settingsElements.autoReactionEnabled.checked =
+            reaction.enabled === true;
+
+        settingsElements.autoReactionMode.value =
+            reaction.mode || "ai";
+
+        settingsElements.autoReactionCooldown.value =
+            reaction.cooldown || 3000;
 
     } catch (error) {
         console.error(
