@@ -81,9 +81,7 @@ class AIReactionService {
         return emojisDisponibles[index];
     }
 
-    async choisirEmoji(contenu) {
-
-        // RANDOM MODE
+        async choisirEmoji(contenu) {
         if (this.mode === "random") {
             return this.choisirEmojiAleatoire();
         }
@@ -112,11 +110,13 @@ Règles :
 - Ne retourne aucun texte supplémentaire.
 `;
 
-            const resultat = await this.aiService.generate({
+            const resultat = await this.aiService.generate(
                 prompt,
-                temperature: 0.2,
-                maxTokens: 20
-            });
+                {
+                    temperature: 0.2,
+                    maxTokens: 20
+                }
+            );
 
             const reponse = typeof resultat === "string"
                 ? resultat
