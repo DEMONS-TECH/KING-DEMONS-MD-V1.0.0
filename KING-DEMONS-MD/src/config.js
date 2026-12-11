@@ -4,23 +4,26 @@
 const path = require('path');
 const dotenv = require('dotenv');
 
-// Chaje anviwònman pwojè a
 dotenv.config({
     path: path.resolve(__dirname, '../.env')
 });
 
+const botVersion = process.env.BOT_VERSION || '1.0.0';
+
 const config = {
     BOT_NAME: process.env.BOT_NAME || 'KING DEMONS MD',
-    BOT_VERSION: process.env.BOT_VERSION || '1.0.0',
-    VERSION: process.env.BOT_VERSION || '1.0.0',
+    BOT_VERSION: botVersion,
+    VERSION: botVersion,
 
     OWNER_NAME: process.env.OWNER_NAME || 'DEMONS-TECH',
-    OWNER_NUMBER: process.env.OWNER_NUMBER || '',
+    OWNER_NUMBER: (process.env.OWNER_NUMBER || '').replace(/\D/g, ''),
 
     PREFIX: process.env.PREFIX || '.',
     DEFAULT_LANGUAGE: process.env.DEFAULT_LANGUAGE || 'en',
 
-    SESSION_PATH: process.env.SESSION_PATH || './session',
+    SESSION_PATH: path.resolve(
+        process.env.SESSION_PATH || path.join(__dirname, '../sessions')
+    ),
 
     PORT: Number(process.env.PORT) || 3000,
     NODE_ENV: process.env.NODE_ENV || 'development',
@@ -31,9 +34,9 @@ const config = {
 
     provider: process.env.AI_PROVIDER || 'openai',
     model: process.env.AI_MODEL || 'gpt-4o-mini',
-    temperature: 0.7,
-    maxTokens: 3000,
-    timeout: 60000
+    temperature: Number(process.env.AI_TEMPERATURE) || 0.7,
+    maxTokens: Number(process.env.AI_MAX_TOKENS) || 3000,
+    timeout: Number(process.env.AI_TIMEOUT) || 60000
 };
 
 module.exports = config;
