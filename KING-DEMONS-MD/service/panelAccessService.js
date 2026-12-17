@@ -10,51 +10,15 @@ const DATA_DIR = process.env.PANEL_DATA_DIR
     : path.resolve(__dirname, '../panel/data');
 
 const ACCESS_FILE = path.join(DATA_DIR, 'panel-access.json');
-const ACTIVE_SESSION_FILE = path.join(DATA_DIR, 'panel-active-session.json');
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 6;
 
+// ID sesyon WhatsApp ki aktif kounye a.
+let activeConnectionSessionId = null;
+
 function ensureDataDirectory() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
-function readActiveSessionId() {
-    try {
-        ensureDataDirectory();
-
-        if (!fs.existsSync(ACTIVE_SESSION_FILE)) {
-            return null;
-        }
-
-        const data = JSON.parse(
-            fs.readFileSync(ACTIVE_SESSION_FILE, 'utf8')
-        );
-
-        return typeof data.sessionId === 'string'
-            ? data.sessionId
-            : null;
-    } catch (error) {
-        console.error('[PANEL ACCESS] Session read error:', error.message);
-        return null;
-    }
-}
-
-function writeActiveSessionId(sessionId) {
-    ensureDataDirectory();
-
-    const temporaryFile = `${ACTIVE_SESSION_FILE}.tmp`;
-
-    fs.writeFileSync(
-        temporaryFile,
-        JSON.stringify({
-            sessionId,
-            updatedAt: Date.now()
-        }, null, 2),
-        'utf8'
-    );
-
-    fs.renameSync(temporaryFile, ACTIVE_SESSION_FILE);
 }
 
 function readRecords() {
@@ -129,44 +93,42 @@ function generateCode() {
 
 /**
  * Rele lè WhatsApp konekte avèk siksè.
- * ID sesyon an estoke sou disk pou bot ak panel
- * kapab jwenn menm ID a nan de pwosesis diferan.
+ * Kreye yon nouvo ID sesyon epi anile ansyen kòd yo.
  */
 function beginConnectionSession() {
-    const sessionId = crypto.randomBytes(32).toString('hex');
+    activeConnectionSessionId = crypto
+        .randomBytes(32)
+        .toString('hex');
 
-    // Anile ansyen kòd yo.
+    // Tout kòd ansyen sesyon an vin pa valab.
     writeRecords([]);
-
-    // Sove nouvo sesyon an pou toude pwosesis yo.
-    writeActiveSessionId(sessionId);
 
     console.log('[PANEL ACCESS] New WhatsApp session started.');
 
-    return sessionId;
+    return activeConnectionSessionId;
 }
 
 /**
  * Rele lè WhatsApp dekonekte.
+ * Anile tout kòd ki te kreye nan sesyon sa a.
  */
 function invalidateConnectionSession() {
-    writeActiveSessionId(null);
+    activeConnectionSessionId = null;
+
     writeRecords([]);
 
     console.log('[PANEL ACCESS] WhatsApp session invalidated.');
 }
 
 /**
- * Verifye si yon sesyon panel koresponn
+ * Verifye si yon sesyon panel toujou koresponn
  * ak sesyon WhatsApp ki aktif la.
  */
 function isSessionActive(sessionId) {
-    const activeSessionId = readActiveSessionId();
-
     return Boolean(
         sessionId &&
-        activeSessionId &&
-        sessionId === activeSessionId
+        activeConnectionSessionId &&
+        sessionId === activeConnectionSessionId
     );
 }
 
@@ -174,9 +136,7 @@ function isSessionActive(sessionId) {
  * Kreye yon kòd inik pou yon itilizatè.
  */
 function createAccessCode(jid) {
-    const activeSessionId = readActiveSessionId();
-
-    if (!activeSessionId) {
+    if (!activeConnectionSessionId) {
         throw new Error('Bot la pa konekte ak WhatsApp.');
     }
 
@@ -208,7 +168,7 @@ function createAccessCode(jid) {
     records.push({
         codeHash,
         jid: userJid,
-        sessionId: activeSessionId,
+        sessionId: activeConnectionSessionId,
         createdAt: Date.now()
     });
 
@@ -217,7 +177,7 @@ function createAccessCode(jid) {
     return {
         code,
         jid: userJid,
-        sessionId: activeSessionId
+        sessionId: activeConnectionSessionId
     };
 }
 
@@ -225,9 +185,7 @@ function createAccessCode(jid) {
  * Verifye kòd la epi itilize li yon sèl fwa.
  */
 function redeemAccessCode(inputCode) {
-    const activeSessionId = readActiveSessionId();
-
-    if (!activeSessionId) return null;
+    if (!activeConnectionSessionId) return null;
 
     if (
         typeof inputCode !== 'string' ||
@@ -245,7 +203,7 @@ function redeemAccessCode(inputCode) {
 
     const index = records.findIndex(record => {
         if (
-            record.sessionId !== activeSessionId ||
+            record.sessionId !== activeConnectionSessionId ||
             typeof record.codeHash !== 'string'
         ) {
             return false;
