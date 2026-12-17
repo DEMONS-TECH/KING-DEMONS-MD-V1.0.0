@@ -32,6 +32,7 @@ const ids = [
     "fakeRecording",
     "statusSeen",
     "statusReact",
+    "statusReply",
     "autoReact",
     "autoRead",
     "autoBlock",
