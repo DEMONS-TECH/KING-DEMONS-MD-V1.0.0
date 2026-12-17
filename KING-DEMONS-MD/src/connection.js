@@ -21,6 +21,9 @@ const AIReactionService =
 
 const aiReactionService = new AIReactionService({
     aiService
+
+const autoReactionService =
+    require('../service/autoReactionService');
 });
 
 // STATUS REPLY SERVICE
