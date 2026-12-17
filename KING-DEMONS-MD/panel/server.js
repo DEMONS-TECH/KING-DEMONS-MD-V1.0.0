@@ -860,8 +860,7 @@ app.post("/api/settings", requirePanelAccess, (req, res) => {
         !cleanSettings.ownerName ||
         !/^[0-9]{8,15}$/.test(cleanSettings.ownerNumber) ||
         !["en", "fr", "ht", "es"].includes(cleanSettings.language) ||
-        !["public", "private"].includes(cleanSettings.mode)
-    ) {
+        !["public", "private", "admin-group"].includes(cleanSettings.mode)
         return res.status(400).json({
             success: false,
             message: "Settings validation failed."
