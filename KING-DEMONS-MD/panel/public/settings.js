@@ -184,6 +184,9 @@ function getSettingsData() {
             statusReact:
                 getChecked("statusReact"),
 
+            statusReply:
+                getChecked("statusReply"),
+
             autoReact:
                 getChecked("autoReact"),
 
@@ -383,6 +386,7 @@ async function loadSettings() {
             "fakeRecording",
             "statusSeen",
             "statusReact",
+            "statusReply",
             "autoReact",
             "autoRead",
             "autoBlock",
