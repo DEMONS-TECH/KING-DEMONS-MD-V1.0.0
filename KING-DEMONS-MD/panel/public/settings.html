@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -68,9 +69,33 @@
                 </a>
             </header>
 
+            <!-- LIVE WHATSAPP CONNECTION STATUS -->
+            <section class="settings-container">
+                <div class="settings-card">
+
+                    <h3>🟢 CONNECTED / 🔴 DEKONEKTE / 🟠 Logout</h3>
+
+                    <p id="connectionStatus" aria-live="polite">
+                        Checking WhatsApp connection...
+                    </p>
+
+                    <p id="connectedNumber">📱</p>
+
+                    <button
+                        type="button"
+                        class="primary-button"
+                        id="whatsappLogout"
+                    >
+                        🟠 Logout WhatsApp
+                    </button>
+
+                </div>
+            </section>
+
             <!-- GENERAL SETTINGS -->
             <section class="settings-container">
 
+                <!-- GENERAL CONFIGURATION -->
                 <div class="settings-card">
 
                     <h3>🤖 General Configuration</h3>
@@ -80,6 +105,27 @@
                         type="text"
                         id="botName"
                         placeholder="KING DEMONS MD"
+                    >
+
+                    <label for="botLocation">Location</label>
+                    <input
+                        type="text"
+                        id="botLocation"
+                        placeholder="Haïti"
+                    >
+
+                    <label for="botOld">Bot Old</label>
+                    <input
+                        type="text"
+                        id="botOld"
+                        placeholder="999"
+                    >
+
+                    <label for="botFooter">Bot Footer</label>
+                    <input
+                        type="text"
+                        id="botFooter"
+                        placeholder="DEMONS TECH"
                     >
 
                     <label for="botPrefix">Command Prefix</label>
@@ -136,7 +182,6 @@
 
                 </div>
 
-
                 <!-- AI AUTO REACTION -->
                 <div class="settings-card">
 
@@ -174,6 +219,158 @@
                         max="60000"
                         value="3000"
                     >
+
+                </div>
+
+                <!-- SYSTEM AND GROUP AUTOMATION -->
+                <div class="settings-card">
+
+                    <h3>⚡ SYSTEM AUTOMATION</h3>
+
+                    <label>
+                        <input type="checkbox" id="alwaysOnline">
+                        🟢 Always online
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="fakeTyping">
+                        ✍️ Fake typing
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="fakeRecording">
+                        🎤 Fake recording
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="statusSeen">
+                        👁️ Status seen
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="statusReact">
+                        💖 Status React
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="autoReact">
+                        ⚡ Auto Réact
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="autoRead">
+                        📖 Auto read
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="autoBlock">
+                        🚷 Auto block
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="antiSpam">
+                        🚫 Anti spam
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="antiLink">
+                        🔗 Anti link
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="antiBug">
+                        👹 Anti Bug
+                    </label>
+
+                    <label>
+                        <input type="checkbox" id="antiCall">
+                        📵 ANTI CALL
+                    </label>
+
+                    <label for="excludedNumbers">
+                        Excluded number
+                    </label>
+
+                    <textarea
+                        id="excludedNumbers"
+                        rows="2"
+                        placeholder="+1849xxxxxxx,+509xxxxxxxx"
+                    ></textarea>
+
+                    <!-- ANTI DELETE -->
+                    <h3>🗑️ ANTI-DELETE</h3>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            id="antiDeleteEnabled"
+                        >
+                        ANTI-DELETE ON/OFF
+                    </label>
+
+                    <label for="antiDeleteMode">MODE</label>
+
+                    <select id="antiDeleteMode">
+                        <option value="inbox">in box</option>
+                        <option value="group">Group</option>
+                        <option value="all">all</option>
+                    </select>
+
+                    <label for="antiDeleteAction">ACTION</label>
+
+                    <select id="antiDeleteAction">
+                        <option value="same-chat">same chat</option>
+                        <option value="owner">owner</option>
+                    </select>
+
+                    <!-- ANTI BOT -->
+                    <h3>👾 ANTI BOT</h3>
+
+                    <label>
+                        <input
+                            type="checkbox"
+                            id="antiBotEnabled"
+                        >
+                        Anti bot ON/OFF
+                    </label>
+
+                    <label for="antiBotAction">ACTION</label>
+
+                    <select id="antiBotAction">
+                        <option value="delete">Delete</option>
+                        <option value="delete-kick">Delete+kick</option>
+                    </select>
+
+                    <!-- GROUP AUTOMATION -->
+                    <h3>⚡ GROUP AUTOMATION</h3>
+
+                    <label for="groupAdmin">Admin Group</label>
+
+                    <input
+                        type="text"
+                        id="groupAdmin"
+                        placeholder="Group link ou nimero admin"
+                    >
+
+                    <label for="groupOpen">Ouverture</label>
+                    <input
+                        type="time"
+                        id="groupOpen"
+                    >
+
+                    <label for="groupClose">Fermeture</label>
+                    <input
+                        type="time"
+                        id="groupClose"
+                    >
+
+                    <label for="groupBio">Biographie</label>
+
+                    <textarea
+                        id="groupBio"
+                        rows="3"
+                        placeholder="Description / biographie gwoup la"
+                    ></textarea>
 
                 </div>
 
