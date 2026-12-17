@@ -25,6 +25,9 @@ const panelAccessService =
 const settingsStore =
     require("../src/settingsStore");
 
+const panelSettingsService =
+    require("../service/panelSettingsService");
+
 const app = express();
 
 // HOSTING PORT FIRST
@@ -112,25 +115,14 @@ app.use(session({
     }
 }));
 
+
 // SETTINGS STORE
 // Use the same settings file as the WhatsApp bot.
 
 function readSettings() {
-    return settingsStore.readSettings();
+    return panelSettingsService.getSettings();
 }
 
-function writeSettings(settings) {
-    return settingsStore.writeSettings(settings);
-}
-
-// WRITE SETTINGS
-function writeSettings(settings) {
-    fs.writeFileSync(
-        SETTINGS_FILE,
-        JSON.stringify(settings, null, 2),
-        "utf8"
-    );
-}
 
 // CHECK WHATSAPP PANEL SESSION
 function isPanelSessionActive(req) {
@@ -586,302 +578,43 @@ app.get("/api/session", (req, res) => {
 
 // GET SETTINGS - ADMIN OR VALID WHATSAPP ACCESS
 app.get("/api/settings", requirePanelAccess, (req, res) => {
-    res.json({
-        success: true,
-        settings: readSettings()
-    });
+    try {
+        return res.json({
+            success: true,
+            settings: panelSettingsService.getSettings()
+        });
+    } catch (error) {
+        console.error("[PANEL] Read settings error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to read settings."
+        });
+    }
 });
 
 // SAVE SETTINGS - ADMIN OR VALID WHATSAPP ACCESS
 app.post("/api/settings", requirePanelAccess, (req, res) => {
-    const body = req.body || {};
-    const currentSettings = readSettings();
-
-    const automationInput =
-        body.automation &&
-        typeof body.automation === "object" &&
-        !Array.isArray(body.automation)
-            ? body.automation
-            : {};
-
-    const reactionInput =
-        body.autoReaction &&
-        typeof body.autoReaction === "object" &&
-        !Array.isArray(body.autoReaction)
-            ? body.autoReaction
-            : {};
-
-    const currentAutomation =
-        currentSettings.automation || {};
-
-    const currentReaction =
-        currentSettings.autoReaction || {};
-
-    const getString = (value, fallback, maxLength) => {
-        if (typeof value !== "string") return fallback;
-        return value.trim().slice(0, maxLength);
-    };
-
-    const getBoolean = (value, fallback) => {
-        return typeof value === "boolean"
-            ? value
-            : fallback === true;
-    };
-
-    const antiDeleteInput =
-        automationInput.antiDelete &&
-        typeof automationInput.antiDelete === "object"
-            ? automationInput.antiDelete
-            : {};
-
-    const antiBotInput =
-        automationInput.antiBot &&
-        typeof automationInput.antiBot === "object"
-            ? automationInput.antiBot
-            : {};
-
-    const cleanSettings = {
-        ...currentSettings,
-
-        botName: getString(
-            body.botName,
-            currentSettings.botName,
-            50
-        ),
-
-        location: getString(
-            body.location,
-            currentSettings.location,
-            100
-        ),
-
-        botOld: getString(
-            body.botOld,
-            currentSettings.botOld,
-            20
-        ),
-
-        botFooter: getString(
-            body.botFooter,
-            currentSettings.botFooter,
-            100
-        ),
-
-        prefix: getString(
-            body.prefix,
-            currentSettings.prefix,
-            5
-        ),
-
-        language: getString(
-            body.language,
-            currentSettings.language,
-            5
-        ),
-
-        ownerName: getString(
-            body.ownerName,
-            currentSettings.ownerName,
-            50
-        ),
-
-        ownerNumber: getString(
-            body.ownerNumber,
-            currentSettings.ownerNumber,
-            20
-        ),
-
-        mode: getString(
-            body.mode,
-            currentSettings.mode,
-            20
-        ),
-
-        autoReaction: {
-            enabled: getBoolean(
-                reactionInput.enabled,
-                currentReaction.enabled
-            ),
-
-            mode: ["ai", "random"].includes(reactionInput.mode)
-                ? reactionInput.mode
-                : currentReaction.mode || "ai",
-
-            cooldown: Math.min(
-                60000,
-                Math.max(
-                    1000,
-                    Number(reactionInput.cooldown) ||
-                    currentReaction.cooldown ||
-                    3000
-                )
-            )
-        },
-
-        automation: {
-            ...currentAutomation,
-
-            alwaysOnline: getBoolean(
-                automationInput.alwaysOnline,
-                currentAutomation.alwaysOnline
-            ),
-
-            fakeTyping: getBoolean(
-                automationInput.fakeTyping,
-                currentAutomation.fakeTyping
-            ),
-
-            fakeRecording: getBoolean(
-                automationInput.fakeRecording,
-                currentAutomation.fakeRecording
-            ),
-
-            statusSeen: getBoolean(
-                automationInput.statusSeen,
-                currentAutomation.statusSeen
-            ),
-
-            statusReact: getBoolean(
-                automationInput.statusReact,
-                currentAutomation.statusReact
-            ),
-
-            statusReply: getBoolean(
-                automationInput.statusReply,
-                currentAutomation.statusReply
-            ),
-
-            autoReact: getBoolean(
-                automationInput.autoReact,
-                currentAutomation.autoReact
-            ),
-
-            autoRead: getBoolean(
-                automationInput.autoRead,
-                currentAutomation.autoRead
-            ),
-
-            autoBlock: getBoolean(
-                automationInput.autoBlock,
-                currentAutomation.autoBlock
-            ),
-
-            antiSpam: getBoolean(
-                automationInput.antiSpam,
-                currentAutomation.antiSpam
-            ),
-
-            antiLink: getBoolean(
-                automationInput.antiLink,
-                currentAutomation.antiLink
-            ),
-
-            antiBug: getBoolean(
-                automationInput.antiBug,
-                currentAutomation.antiBug
-            ),
-
-            antiCall: getBoolean(
-                automationInput.antiCall,
-                currentAutomation.antiCall
-            ),
-
-            excludedNumbers: getString(
-                automationInput.excludedNumbers,
-                currentAutomation.excludedNumbers || "",
-                2000
-            ),
-
-            antiDelete: {
-                ...currentAutomation.antiDelete,
-
-                enabled: getBoolean(
-                    antiDeleteInput.enabled,
-                    currentAutomation.antiDelete?.enabled
-                ),
-
-                mode: ["inbox", "group", "all"].includes(
-                    antiDeleteInput.mode
-                )
-                    ? antiDeleteInput.mode
-                    : currentAutomation.antiDelete?.mode || "all",
-
-                action: ["same-chat", "owner"].includes(
-                    antiDeleteInput.action
-                )
-                    ? antiDeleteInput.action
-                    : currentAutomation.antiDelete?.action || "same-chat"
-            },
-
-            antiBot: {
-                ...currentAutomation.antiBot,
-
-                enabled: getBoolean(
-                    antiBotInput.enabled,
-                    currentAutomation.antiBot?.enabled
-                ),
-
-                action: ["delete", "delete-kick"].includes(
-                    antiBotInput.action
-                )
-                    ? antiBotInput.action
-                    : currentAutomation.antiBot?.action || "delete"
-            },
-
-            groupAdmin: getString(
-                automationInput.groupAdmin,
-                currentAutomation.groupAdmin || "",
-                100
-            ),
-
-            groupOpen: getString(
-                automationInput.groupOpen,
-                currentAutomation.groupOpen || "",
-                100
-            ),
-
-            groupClose: getString(
-                automationInput.groupClose,
-                currentAutomation.groupClose || "",
-                100
-            ),
-
-            groupBio: getString(
-                automationInput.groupBio,
-                currentAutomation.groupBio || "",
-                500
-            )
-        }
-    };
-
-    if (
-        !cleanSettings.botName ||
-        !cleanSettings.prefix ||
-        !cleanSettings.ownerName ||
-        !/^[0-9]{8,15}$/.test(cleanSettings.ownerNumber) ||
-        !["en", "fr", "ht", "es"].includes(cleanSettings.language) ||
-        !["public", "private", "admin-group"].includes(cleanSettings.mode)
-) {
-    return res.status(400).json({
-        success: false,
-        message: "Settings validation failed."
-    });
-}
-
     try {
-        writeSettings(cleanSettings);
+        const result = panelSettingsService.saveSettings(
+            req.body || {}
+        );
+
+        if (!result.success) {
+            return res.status(result.status || 400).json({
+                success: false,
+                message: result.message
+            });
+        }
 
         return res.json({
             success: true,
-            message: "Settings saved successfully.",
-            settings: readSettings()
+            message: result.message,
+            settings: result.settings
         });
 
     } catch (error) {
-        console.error(
-            "[PANEL] Save error:",
-            error.message
-        );
+        console.error("[PANEL] Save settings error:", error);
 
         return res.status(500).json({
             success: false,
