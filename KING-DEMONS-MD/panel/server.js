@@ -861,11 +861,12 @@ app.post("/api/settings", requirePanelAccess, (req, res) => {
         !/^[0-9]{8,15}$/.test(cleanSettings.ownerNumber) ||
         !["en", "fr", "ht", "es"].includes(cleanSettings.language) ||
         !["public", "private", "admin-group"].includes(cleanSettings.mode)
-        return res.status(400).json({
-            success: false,
-            message: "Settings validation failed."
-        });
-    }
+) {
+    return res.status(400).json({
+        success: false,
+        message: "Settings validation failed."
+    });
+}
 
     try {
         writeSettings(cleanSettings);
@@ -874,41 +875,6 @@ app.post("/api/settings", requirePanelAccess, (req, res) => {
             success: true,
             message: "Settings saved successfully.",
             settings: readSettings()
-        });
-
-    } catch (error) {
-        console.error(
-            "[PANEL] Save error:",
-            error.message
-        );
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to save settings."
-        });
-    }
-});
-
-    if (
-        !cleanSettings.botName ||
-        !cleanSettings.prefix ||
-        !cleanSettings.ownerName ||
-        !/^[0-9]{8,15}$/.test(cleanSettings.ownerNumber) ||
-        !["en", "fr", "ht", "es"].includes(language) ||
-        !["public", "private"].includes(mode)
-    ) {
-        return res.status(400).json({
-            success: false,
-            message: "Settings validation failed."
-        });
-    }
-
-    try {
-        writeSettings(cleanSettings);
-
-        return res.json({
-            success: true,
-            message: "Settings saved successfully."
         });
 
     } catch (error) {
