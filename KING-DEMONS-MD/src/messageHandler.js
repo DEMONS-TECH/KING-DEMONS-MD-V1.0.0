@@ -1,7 +1,8 @@
+
 'use strict';
 
 const config = require('../config');
-
+const settingsStore = require('./settingsStore');
 const { executeCommand } = require('../commands');
 
 async function messageHandler(sock, message) {
@@ -10,26 +11,18 @@ async function messageHandler(sock, message) {
 
         const jid = message.key.remoteJid;
 
-        // Pa trete mesaj status WhatsApp
         if (!jid || jid === 'status@broadcast') return;
-
-        // Pa trete mesaj bot la voye poukont li
         if (message.key.fromMe) return;
 
-        // Idantifye moun ki voye mesaj la
         const sender = message.key.participant || jid;
-
-        // Idantifye kalite chat la
         const isGroup = jid.endsWith('@g.us');
 
-        // Retire wrapper mesaj yo
         const messageContent =
             message.message.ephemeralMessage?.message ||
             message.message.viewOnceMessage?.message ||
             message.message.viewOnceMessageV2?.message ||
             message.message;
 
-        // Ekstrè tèks mesaj la
         const text =
             messageContent.conversation ||
             messageContent.extendedTextMessage?.text ||
@@ -40,20 +33,66 @@ async function messageHandler(sock, message) {
 
         if (!text.trim()) return;
 
-        const prefix = config.PREFIX;
+        // Li paramèt ki anrejistre nan panel la
+        const settings = settingsStore.readSettings();
 
-        // Verifye si mesaj la se yon command
-        if (!text.startsWith(prefix)) return;
+        const prefix = settings.prefix || config.PREFIX;
+        const mode = settings.mode || 'public';
 
-        const args = text.slice(prefix.length).trim().split(/\s+/);
+        if (!text.trim().startsWith(prefix)) return;
+
+        const args = text.trim()
+            .slice(prefix.length)
+            .trim()
+            .split(/\s+/);
 
         const commandName = args.shift()?.toLowerCase();
 
         if (!commandName) return;
 
-        const commandArgs = args;
+        // Verifye si moun nan se mèt bot la
+        const ownerNumber = String(settings.ownerNumber || config.OWNER_NUMBER)
+            .replace(/\D/g, '');
 
-        // Enfòmasyon sou command lan
+        const senderNumber = String(sender)
+            .split('@')[0]
+            .replace(/\D/g, '');
+
+        const isOwner =
+            ownerNumber &&
+            senderNumber === ownerNumber;
+
+        // PRIVATE: mèt bot la sèlman
+        if (mode === 'private' && !isOwner) {
+            return;
+        }
+
+        // ADMIN GROUP: mèt bot la oswa admin gwoup la
+        if (mode === 'admin-group' && !isOwner) {
+            if (!isGroup) return;
+
+            let metadata;
+
+            try {
+                metadata = await sock.groupMetadata(jid);
+            } catch (error) {
+                console.error('[ADMIN GROUP CHECK]', error);
+                return;
+            }
+
+            const participant = metadata.participants.find(
+                p => p.id === sender ||
+                     p.phoneNumber === sender
+            );
+
+            const isGroupAdmin =
+                participant &&
+                (participant.admin === 'admin' ||
+                 participant.admin === 'superadmin');
+
+            if (!isGroupAdmin) return;
+        }
+
         const context = {
             sock,
             message,
@@ -62,16 +101,14 @@ async function messageHandler(sock, message) {
             isGroup,
             text,
             commandName,
-            args: commandArgs,
+            args,
             prefix,
             pushName: message.pushName || 'User'
         };
 
         console.log(
-            `👑 COMMAND: ${commandName} | FROM: ${sender}`
+            `👑 COMMAND: ${commandName} | FROM: ${sender} | MODE: ${mode}`
         );
-
-        // Chaje sistèm command lan
 
         await executeCommand(context);
 
@@ -81,9 +118,7 @@ async function messageHandler(sock, message) {
         try {
             await sock.sendMessage(
                 message.key.remoteJid,
-                {
-                    text: config.MESSAGES.ERROR
-                }
+                { text: config.MESSAGES.ERROR }
             );
         } catch (sendError) {
             console.error('❌ Error sending message:', sendError);
