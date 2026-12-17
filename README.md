@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <strong>DEMONS-TECH</strong>
+  <strong>By DEMONS-TECH</strong>
 </p>
 
 <p align="center">
