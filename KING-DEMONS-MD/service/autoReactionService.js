@@ -1,0 +1,244 @@
+
+'use strict';
+
+const settingsStore = require('../src/settingsStore');
+const aiService = require('./ai');
+const emojisDisponibles = require('../assets/reactionEmojis');
+
+class AutoReactionService {
+    constructor() {
+        this.socket = null;
+        this.processedMessages = new Set();
+    }
+
+    setSocket(socket) {
+        this.socket = socket;
+    }
+
+    getSettings() {
+        return settingsStore.readSettings();
+    }
+
+    isEnabled() {
+        const settings = this.getSettings();
+
+        return (
+            settings.autoReaction?.enabled === true ||
+            settings.automation?.autoReact === true
+        );
+    }
+
+    extractMessageContent(message) {
+        const content =
+            message?.message?.ephemeralMessage?.message ||
+            message?.message?.viewOnceMessage?.message ||
+            message?.message?.viewOnceMessageV2?.message ||
+            message?.message ||
+            {};
+
+        const text =
+            content.conversation ||
+            content.extendedTextMessage?.text ||
+            content.imageMessage?.caption ||
+            content.videoMessage?.caption ||
+            content.documentMessage?.caption ||
+            content.audioMessage?.caption ||
+            '';
+
+        if (text.trim()) return text.trim();
+
+        if (content.imageMessage) return '[Image]';
+        if (content.videoMessage) return '[Video]';
+        if (content.audioMessage) return '[Audio]';
+        if (content.stickerMessage) return '[Sticker]';
+        if (content.documentMessage) return '[Document]';
+
+        return '[Message sans texte]';
+    }
+
+    chooseRandomEmoji() {
+        if (
+            !Array.isArray(emojisDisponibles) ||
+            emojisDisponibles.length === 0
+        ) {
+            return '❤️';
+        }
+
+        const index = Math.floor(
+            Math.random() * emojisDisponibles.length
+        );
+
+        return emojisDisponibles[index];
+    }
+
+    async chooseAIEmoji(messageText) {
+        try {
+            if (typeof aiService.generate !== 'function') {
+                return this.chooseRandomEmoji();
+            }
+
+            const prompt = `
+Analyse ce message WhatsApp et choisis UN SEUL emoji
+qui correspond précisément à son sens et à son contexte.
+
+Message :
+${messageText}
+
+Liste des emojis autorisés :
+${emojisDisponibles.join(' ')}
+
+Règles :
+- Choisis uniquement un emoji de la liste.
+- Tiens compte du sens réel du message.
+- Ne choisis pas toujours le même emoji.
+- Retourne uniquement l'emoji.
+- N'ajoute aucune explication.
+`;
+
+            const result = await aiService.generate(prompt, {
+                temperature: 0.2,
+                maxTokens: 20
+            });
+
+            const response = String(result || '').trim();
+
+            const selectedEmoji = emojisDisponibles.find(
+                emoji => response.includes(emoji)
+            );
+
+            return selectedEmoji || this.chooseRandomEmoji();
+
+        } catch (error) {
+            console.error(
+                '[AUTO REACTION AI]',
+                error.message
+            );
+
+            return this.chooseRandomEmoji();
+        }
+    }
+
+    async isBotGroupAdmin(jid) {
+        try {
+            if (!this.socket?.user?.id) return false;
+
+            const metadata = await this.socket.groupMetadata(jid);
+
+            const botId = this.socket.user.id.split(':')[0];
+            const botNumber = botId.split('@')[0];
+
+            const botParticipant = metadata.participants.find(
+                participant => {
+                    const participantId =
+                        String(participant.id || '').split(':')[0];
+
+                    const participantNumber =
+                        String(participantId).split('@')[0];
+
+                    return (
+                        participantNumber === botNumber ||
+                        participant.phoneNumber === botId
+                    );
+                }
+            );
+
+            return Boolean(
+                botParticipant &&
+                (
+                    botParticipant.admin === 'admin' ||
+                    botParticipant.admin === 'superadmin'
+                )
+            );
+
+        } catch (error) {
+            console.error(
+                '[AUTO REACTION GROUP ADMIN]',
+                error.message
+            );
+
+            return false;
+        }
+    }
+
+    async reactToMessage(message) {
+        if (!this.socket || !message?.key) return false;
+
+        const key = message.key;
+        const jid = key.remoteJid;
+
+        if (!jid || jid === 'status@broadcast') return false;
+        if (key.fromMe) return false;
+        if (!key.id) return false;
+
+        if (!this.isEnabled()) return false;
+
+        const settings = this.getSettings();
+        const isGroup = jid.endsWith('@g.us');
+
+        // Nan gwoup, bot la dwe admin.
+        if (isGroup) {
+            const isAdmin = await this.isBotGroupAdmin(jid);
+
+            if (!isAdmin) {
+                console.log(
+                    '[AUTO REACTION] Bot la pa admin nan gwoup la.'
+                );
+                return false;
+            }
+        }
+
+        const messageId = `${jid}:${key.id}`;
+
+        if (this.processedMessages.has(messageId)) {
+            return false;
+        }
+
+        this.processedMessages.add(messageId);
+
+        // Evite Set la grandi san limit.
+        if (this.processedMessages.size > 2000) {
+            const first = this.processedMessages.values().next().value;
+            this.processedMessages.delete(first);
+        }
+
+        try {
+            // Make sure the incoming message is marked as read first.
+            await this.socket.readMessages([key]).catch(() => {});
+
+            const messageText = this.extractMessageContent(message);
+
+            const mode = settings.autoReaction?.mode || 'ai';
+
+            const emoji = mode === 'random'
+                ? this.chooseRandomEmoji()
+                : await this.chooseAIEmoji(messageText);
+
+            await this.socket.sendMessage(jid, {
+                react: {
+                    text: emoji,
+                    key
+                }
+            });
+
+            console.log(
+                `[AUTO REACTION] ${emoji} | ${isGroup ? 'GROUP' : 'PRIVATE'} | ${jid}`
+            );
+
+            return emoji;
+
+        } catch (error) {
+            console.error(
+                '[AUTO REACTION ERROR]',
+                error.message
+            );
+
+            return false;
+        }
+    }
+
+    async processMessage(message) {
+        return this.reactToMessage(message);
+    }
+}
+
+module.exports = new AutoReactionService();
