@@ -1,3 +1,4 @@
+
 'use strict';
 
 const {
@@ -11,6 +12,7 @@ const path = require('path');
 const config = require('../config');
 
 const messageHandler = require('./messageHandler');
+const settingsStore = require('./settingsStore');
 
 const aiService = require('../service/ai');
 
@@ -28,6 +30,10 @@ const StatusReplyService =
 const statusReplyService = new StatusReplyService({
     aiService
 });
+
+// PANEL ACCESS SERVICE
+const panelAccessService =
+    require('../service/panelAccessService');
 
 let socket = null;
 let reconnecting = false;
@@ -58,15 +64,15 @@ async function startConnection() {
             generateHighQualityLinkPreview: false
         });
 
-// CONNECT AI REACTION SERVICE
-aiReactionService.definirSocket(socket);
+        // CONNECT AI REACTION SERVICE
+        aiReactionService.definirSocket(socket);
 
-console.log('❤️ AI REACTION SERVICE CONNECTED');
+        console.log('❤️ AI REACTION SERVICE CONNECTED');
 
-// CONNECT STATUS REPLY SERVICE
-statusReplyService.setSocket(socket);
+        // CONNECT STATUS REPLY SERVICE
+        statusReplyService.setSocket(socket);
 
-console.log('💬 STATUS REPLY SERVICE CONNECTED');
+        console.log('💬 STATUS REPLY SERVICE CONNECTED');
 
         socket.ev.on('creds.update', saveCreds);
 
@@ -83,10 +89,38 @@ console.log('💬 STATUS REPLY SERVICE CONNECTED');
 
                 reconnecting = false;
                 pairingRequested = false;
+
+                // Kreye yon nouvo sesyon pou Settings Panel.
+                try {
+                    panelAccessService.beginConnectionSession();
+                    console.log('🔐 PANEL ACCESS SESSION STARTED');
+                } catch (error) {
+                    console.error(
+                        '❌ PANEL ACCESS SESSION ERROR:',
+                        error.message
+                    );
+                }
+
+                if (
+                    settingsStore.readSettings().automation.alwaysOnline
+                ) {
+                    socket.sendPresenceUpdate('available').catch(() => {});
+                }
             }
 
             if (connection === 'close') {
                 reconnecting = false;
+
+                // Anile tout kòd ak aksè ansyen sesyon an.
+                try {
+                    panelAccessService.invalidateConnectionSession();
+                    console.log('🔒 PANEL ACCESS SESSION INVALIDATED');
+                } catch (error) {
+                    console.error(
+                        '❌ PANEL ACCESS INVALIDATION ERROR:',
+                        error.message
+                    );
+                }
 
                 const statusCode =
                     lastDisconnect?.error?.output?.statusCode;
@@ -98,6 +132,7 @@ console.log('💬 STATUS REPLY SERVICE CONNECTED');
 
                 if (shouldReconnect) {
                     console.log('🔄 Reconnecting...');
+
                     setTimeout(() => {
                         startConnection();
                     }, 5000);
@@ -133,6 +168,7 @@ console.log('💬 STATUS REPLY SERVICE CONNECTED');
 
                 } catch (error) {
                     pairingRequested = false;
+
                     console.error(
                         '❌ Pairing Code Error:',
                         error.message
@@ -141,41 +177,89 @@ console.log('💬 STATUS REPLY SERVICE CONNECTED');
             }
         });
 
- socket.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+        socket.ev.on('messages.upsert', async ({ messages, type }) => {
+            if (type !== 'notify') return;
 
-    for (const message of messages) {
-        try {
-// WHATSAPP STATUS SERVICES
-if (
-    message?.key?.remoteJid === 'status@broadcast'
-) {
-    // AUTO STATUS REACTION
-    aiReactionService.actualiserParametres();
+            for (const message of messages) {
+                try {
+                    // WHATSAPP STATUS SERVICES
+                    if (
+                        message?.key?.remoteJid === 'status@broadcast'
+                    ) {
+                        const automation =
+                            settingsStore.readSettings().automation || {};
 
-    await aiReactionService.reagirAuStatut(message);
+                        if (automation.statusSeen) {
+                            await socket.readMessages([message.key])
+                                .catch(() => {});
+                        }
 
-    // AUTO STATUS REPLY
-    await statusReplyService.replyToStatus(message);
+                        // Keep the existing AI status reaction feature.
+                        aiReactionService.actualiserParametres();
 
-    continue;
-}
-            // NORMAL MESSAGE HANDLER
-            await messageHandler(socket, message);
+                        if (
+                            automation.statusReact ||
+                            settingsStore.readSettings().autoReaction?.enabled
+                        ) {
+                            await aiReactionService.reagirAuStatut(message);
+                        }
 
-        } catch (error) {
-            console.error(
-                '❌ Message Handler Error:',
-                error
-            );
-        }
-    }
-});
+                        await statusReplyService.replyToStatus(message);
+                        continue;
+                    }
+
+                    // NORMAL MESSAGE HANDLER
+                    await messageHandler(socket, message);
+
+                } catch (error) {
+                    console.error(
+                        '❌ Message Handler Error:',
+                        error
+                    );
+                }
+            }
+        });
+
+        // ANTI-DELETE: recover messages cached by messageHandler.
+        socket.ev.on('messages.delete', async event => {
+            const keys = Array.isArray(event)
+                ? event
+                : (event?.keys || []);
+
+            await messageHandler.handleDeletedMessages(socket, keys);
+        });
+
+        // ANTI-CALL: reject incoming WhatsApp calls when enabled.
+        socket.ev.on('call', async calls => {
+            const automation =
+                settingsStore.readSettings().automation || {};
+
+            if (!automation.antiCall || !Array.isArray(calls)) return;
+
+            for (const call of calls) {
+                if (
+                    call?.id &&
+                    call?.from &&
+                    typeof socket.rejectCall === 'function'
+                ) {
+                    await socket.rejectCall(
+                        call.id,
+                        call.from
+                    ).catch(() => {});
+                }
+            }
+        });
 
         return socket;
 
     } catch (error) {
         reconnecting = false;
+
+        // Si demaraj koneksyon an echwe, anile sesyon aksè a.
+        try {
+            panelAccessService.invalidateConnectionSession();
+        } catch (_) {}
+
         console.error('❌ Connection Error:', error);
 
         setTimeout(() => {
@@ -184,7 +268,27 @@ if (
     }
 }
 
+async function logoutConnection() {
+    if (!socket) {
+        throw new Error('WhatsApp pa konekte.');
+    }
+
+    const current = socket;
+
+    // Anile aksè panel la anvan logout WhatsApp la.
+    panelAccessService.invalidateConnectionSession();
+
+    await current.logout();
+
+    if (socket === current) {
+        socket = null;
+    }
+
+    return true;
+}
+
 module.exports = {
     startConnection,
-    getSocket: () => socket
+    getSocket: () => socket,
+    logoutConnection
 };
