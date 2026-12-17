@@ -19,6 +19,9 @@ require("dotenv").config({
 const express = require("express");
 const session = require("express-session");
 
+const panelAccessService =
+    require("../service/panelAccessService");
+
 const app = express();
 
 // HOSTING PORT FIRST
@@ -57,8 +60,6 @@ if (!fs.existsSync(DATA_DIR)) {
 }
 
 // PRESERVE EXISTING SETTINGS
-// If a persistent directory is configured,
-// copy the old settings only when the new file does not exist.
 if (
     SETTINGS_FILE !== LEGACY_SETTINGS_FILE &&
     !fs.existsSync(SETTINGS_FILE) &&
@@ -171,7 +172,32 @@ function writeSettings(settings) {
     );
 }
 
-// AUTHENTICATION MIDDLEWARE
+// CHECK WHATSAPP PANEL SESSION
+function isPanelSessionActive(req) {
+    if (
+        !req.session ||
+        req.session.isPanelUser !== true ||
+        typeof req.session.panelConnectionSessionId !== "string"
+    ) {
+        return false;
+    }
+
+    try {
+        return panelAccessService.isSessionActive(
+            req.session.panelConnectionSessionId
+        ) === true;
+
+    } catch (error) {
+        console.error(
+            "[PANEL] Access session check error:",
+            error.message
+        );
+
+        return false;
+    }
+}
+
+// ADMIN AUTHENTICATION MIDDLEWARE
 function requireAdmin(req, res, next) {
     if (req.session && req.session.isAdmin === true) {
         return next();
@@ -185,6 +211,31 @@ function requireAdmin(req, res, next) {
     }
 
     return res.redirect("/login");
+}
+
+// PANEL ACCESS MIDDLEWARE
+// Administrators and valid WhatsApp access-code users
+// can open the settings panel.
+function requirePanelAccess(req, res, next) {
+    if (req.session && req.session.isAdmin === true) {
+        return next();
+    }
+
+    if (isPanelSessionActive(req)) {
+        return next();
+    }
+
+    if (req.path.startsWith("/api/")) {
+        return res.status(401).json({
+            success: false,
+            authenticated: false,
+            message: "A valid WhatsApp panel access code is required."
+        });
+    }
+
+    return res.status(401).send(
+        "Panel access expired. Please request a new access code."
+    );
 }
 
 // LOGIN ATTEMPT LIMITER
@@ -213,6 +264,45 @@ function verifyPassword(input, stored) {
         inputHash,
         storedHash
     );
+}
+
+// PANEL ACCESS CODE ATTEMPT LIMITER
+const accessAttempts = new Map();
+
+const MAX_ACCESS_ATTEMPTS = 10;
+const ACCESS_LOCK_TIME = 15 * 60 * 1000;
+
+function checkAccessAttempt(key) {
+    const now = Date.now();
+    const attempts = accessAttempts.get(key);
+
+    if (attempts && attempts.blockedUntil > now) {
+        return false;
+    }
+
+    if (attempts && attempts.blockedUntil <= now) {
+        accessAttempts.delete(key);
+    }
+
+    return true;
+}
+
+function registerFailedAccessAttempt(key) {
+    const now = Date.now();
+
+    const current = accessAttempts.get(key) || {
+        count: 0,
+        blockedUntil: 0
+    };
+
+    current.count += 1;
+
+    if (current.count >= MAX_ACCESS_ATTEMPTS) {
+        current.count = 0;
+        current.blockedUntil = now + ACCESS_LOCK_TIME;
+    }
+
+    accessAttempts.set(key, current);
 }
 
 // LOGIN PAGE
@@ -319,7 +409,150 @@ app.post("/api/login", async (req, res) => {
     }
 });
 
-// LOGOUT API
+// =========================================
+// WHATSAPP ACCESS CODE REDEMPTION
+// =========================================
+
+app.post("/api/access/redeem", async (req, res) => {
+    const key = getClientKey(req);
+
+    if (!checkAccessAttempt(key)) {
+        return res.status(429).json({
+            success: false,
+            message: "Too many attempts. Try again later."
+        });
+    }
+
+    const code = req.body?.code;
+
+    if (
+        typeof code !== "string" ||
+        !/^[A-HJ-NP-Z2-9]{6}$/i.test(code.trim())
+    ) {
+        registerFailedAccessAttempt(key);
+
+        return res.status(400).json({
+            success: false,
+            message: "Invalid access code."
+        });
+    }
+
+    try {
+        // EACH CODE CAN ONLY BE USED ONCE.
+        const access = await panelAccessService.redeemAccessCode(
+            code.trim().toUpperCase()
+        );
+
+        if (
+            !access ||
+            typeof access.jid !== "string" ||
+            typeof access.sessionId !== "string" ||
+            !panelAccessService.isSessionActive(access.sessionId)
+        ) {
+            registerFailedAccessAttempt(key);
+
+            return res.status(401).json({
+                success: false,
+                message: "Invalid or expired access code."
+            });
+        }
+
+        accessAttempts.delete(key);
+
+        // PREVENT SESSION FIXATION.
+        await new Promise((resolve, reject) => {
+            req.session.regenerate(error => {
+                if (error) return reject(error);
+                resolve();
+            });
+        });
+
+        // BIND PANEL SESSION TO WHATSAPP USER.
+        req.session.isPanelUser = true;
+        req.session.panelJid = access.jid;
+        req.session.panelConnectionSessionId = access.sessionId;
+
+        await new Promise((resolve, reject) => {
+            req.session.save(error => {
+                if (error) return reject(error);
+                resolve();
+            });
+        });
+
+        return res.json({
+            success: true,
+            authenticated: true,
+            message: "Panel access granted."
+        });
+
+    } catch (error) {
+        console.error(
+            "[PANEL] Access redemption error:",
+            error.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to verify access code."
+        });
+    }
+});
+
+// CHECK WHATSAPP PANEL SESSION
+app.get("/api/access/session", (req, res) => {
+    if (req.session?.isAdmin === true) {
+        return res.json({
+            success: true,
+            authenticated: true,
+            role: "admin"
+        });
+    }
+
+    if (!isPanelSessionActive(req)) {
+        return res.status(401).json({
+            success: false,
+            authenticated: false,
+            message: "Panel access expired."
+        });
+    }
+
+    return res.json({
+        success: true,
+        authenticated: true,
+        role: "whatsapp-user"
+    });
+});
+
+// WHATSAPP PANEL USER LOGOUT
+app.post("/api/access/logout", (req, res) => {
+    if (
+        !req.session ||
+        req.session.isPanelUser !== true
+    ) {
+        return res.status(401).json({
+            success: false,
+            message: "No WhatsApp panel session found."
+        });
+    }
+
+    req.session.destroy(error => {
+        if (error) {
+            return res.status(500).json({
+                success: false,
+                message: "Logout failed."
+            });
+        }
+
+        res.clearCookie("kingdemons.sid");
+
+        return res.json({
+            success: true,
+            message: "Panel access closed."
+        });
+    });
+});
+
+// ADMIN LOGOUT API
 app.post("/api/logout", requireAdmin, (req, res) => {
     req.session.destroy(error => {
         if (error) {
@@ -338,15 +571,15 @@ app.post("/api/logout", requireAdmin, (req, res) => {
     });
 });
 
-// DASHBOARD - PROTECTED
+// DASHBOARD - ADMIN ONLY
 app.get("/", requireAdmin, (req, res) => {
     res.sendFile(
         path.join(PUBLIC_DIR, "index.html")
     );
 });
 
-// SETTINGS PAGE - PROTECTED
-app.get("/setting", requireAdmin, (req, res) => {
+// SETTINGS PAGE - ADMIN OR VALID WHATSAPP ACCESS
+app.get("/setting", requirePanelAccess, (req, res) => {
     res.sendFile(
         path.join(PUBLIC_DIR, "settings.html")
     );
@@ -362,12 +595,21 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-// CHECK ADMIN SESSION
+// CHECK ADMIN OR PANEL SESSION
 app.get("/api/session", (req, res) => {
     if (req.session && req.session.isAdmin === true) {
         return res.json({
             success: true,
-            authenticated: true
+            authenticated: true,
+            role: "admin"
+        });
+    }
+
+    if (isPanelSessionActive(req)) {
+        return res.json({
+            success: true,
+            authenticated: true,
+            role: "whatsapp-user"
         });
     }
 
@@ -377,16 +619,16 @@ app.get("/api/session", (req, res) => {
     });
 });
 
-// GET SETTINGS - PROTECTED
-app.get("/api/settings", requireAdmin, (req, res) => {
+// GET SETTINGS - ADMIN OR VALID WHATSAPP ACCESS
+app.get("/api/settings", requirePanelAccess, (req, res) => {
     res.json({
         success: true,
         settings: readSettings()
     });
 });
 
-// SAVE SETTINGS - PROTECTED
-app.post("/api/settings", requireAdmin, (req, res) => {
+// SAVE SETTINGS - ADMIN OR VALID WHATSAPP ACCESS
+app.post("/api/settings", requirePanelAccess, (req, res) => {
     const {
         botName,
         prefix,
@@ -484,15 +726,22 @@ app.post("/api/settings", requireAdmin, (req, res) => {
 
 // PROTECT DIRECT ACCESS TO PRIVATE HTML FILES
 app.use((req, res, next) => {
-    const protectedFiles = [
-        "/index.html",
+    const panelFiles = [
         "/setting.html",
-        "/settings.html",
+        "/settings.html"
+    ];
+
+    const adminFiles = [
+        "/index.html",
         "/profile.html",
         "/about.html"
     ];
 
-    if (protectedFiles.includes(req.path)) {
+    if (panelFiles.includes(req.path)) {
+        return requirePanelAccess(req, res, next);
+    }
+
+    if (adminFiles.includes(req.path)) {
         return requireAdmin(req, res, next);
     }
 
@@ -528,14 +777,14 @@ app.get("/index.html", requireAdmin, (req, res) => {
 });
 
 // PROTECT SETTINGS HTML
-app.get("/settings.html", requireAdmin, (req, res) => {
+app.get("/settings.html", requirePanelAccess, (req, res) => {
     res.sendFile(
         path.join(PUBLIC_DIR, "settings.html")
     );
 });
 
 // LEGACY SETTINGS ROUTE
-app.get("/setting.html", requireAdmin, (req, res) => {
+app.get("/setting.html", requirePanelAccess, (req, res) => {
     res.redirect("/setting");
 });
 
@@ -638,6 +887,7 @@ if (require.main === module) {
         console.log("--------------------------------");
         console.log(" KING DEMONS MD CONTROL PANEL");
         console.log(" SECURE ADMIN LOGIN ENABLED");
+        console.log(" WHATSAPP CODE ACCESS ENABLED");
         console.log(` PORT: ${PORT}`);
         console.log(` DATA: ${DATA_DIR}`);
         console.log("--------------------------------");
