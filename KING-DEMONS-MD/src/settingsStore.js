@@ -33,6 +33,7 @@ const DEFAULT_SETTINGS = {
         fakeRecording: false,
         statusSeen: false,
         statusReact: false,
+        statusReply: false,
         autoReact: false,
         autoRead: false,
         autoBlock: false,
