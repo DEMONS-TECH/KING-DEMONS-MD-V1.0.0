@@ -16,15 +16,17 @@ const settingsStore = require('./settingsStore');
 
 const aiService = require('../service/ai');
 
+// WHATSAPP STATUS AI REACTION SERVICE
 const AIReactionService =
     require('../service/aiReactionService');
 
 const aiReactionService = new AIReactionService({
     aiService
+});
 
+// NORMAL MESSAGE AUTO REACTION SERVICE
 const autoReactionService =
     require('../service/autoReactionService');
-});
 
 // STATUS REPLY SERVICE
 const StatusReplyService =
@@ -55,7 +57,8 @@ async function startConnection() {
         const { state, saveCreds } =
             await useMultiFileAuthState(SESSION_PATH);
 
-        const { version } = await fetchLatestBaileysVersion();
+        const { version } =
+            await fetchLatestBaileysVersion();
 
         socket = makeWASocket({
             version,
@@ -67,10 +70,15 @@ async function startConnection() {
             generateHighQualityLinkPreview: false
         });
 
-        // CONNECT AI REACTION SERVICE
+        // CONNECT AI STATUS REACTION SERVICE
         aiReactionService.definirSocket(socket);
 
-        console.log('❤️ AI REACTION SERVICE CONNECTED');
+        console.log('❤️ AI STATUS REACTION SERVICE CONNECTED');
+
+        // CONNECT NORMAL MESSAGE AUTO REACTION SERVICE
+        autoReactionService.setSocket(socket);
+
+        console.log('❤️ AUTO REACTION SERVICE CONNECTED');
 
         // CONNECT STATUS REPLY SERVICE
         statusReplyService.setSocket(socket);
@@ -93,10 +101,12 @@ async function startConnection() {
                 reconnecting = false;
                 pairingRequested = false;
 
-                // Kreye yon nouvo sesyon pou Settings Panel.
+                // CREATE SETTINGS PANEL SESSION
                 try {
                     panelAccessService.beginConnectionSession();
+
                     console.log('🔐 PANEL ACCESS SESSION STARTED');
+
                 } catch (error) {
                     console.error(
                         '❌ PANEL ACCESS SESSION ERROR:',
@@ -105,19 +115,22 @@ async function startConnection() {
                 }
 
                 if (
-                    settingsStore.readSettings().automation.alwaysOnline
+                    settingsStore.readSettings().automation?.alwaysOnline
                 ) {
-                    socket.sendPresenceUpdate('available').catch(() => {});
+                    socket.sendPresenceUpdate('available')
+                        .catch(() => {});
                 }
             }
 
             if (connection === 'close') {
                 reconnecting = false;
 
-                // Anile tout kòd ak aksè ansyen sesyon an.
+                // INVALIDATE OLD PANEL SESSION
                 try {
                     panelAccessService.invalidateConnectionSession();
+
                     console.log('🔒 PANEL ACCESS SESSION INVALIDATED');
+
                 } catch (error) {
                     console.error(
                         '❌ PANEL ACCESS INVALIDATION ERROR:',
@@ -139,6 +152,7 @@ async function startConnection() {
                     setTimeout(() => {
                         startConnection();
                     }, 5000);
+
                 } else {
                     console.log(
                         '❌ Session logged out. New authentication required.'
@@ -146,7 +160,7 @@ async function startConnection() {
                 }
             }
 
-            // Pairing Code pou premye koneksyon
+            // PAIRING CODE FOR FIRST CONNECTION
             if (
                 !socket.authState.creds.registered &&
                 config.OWNER_NUMBER &&
@@ -165,6 +179,7 @@ async function startConnection() {
                     console.log('🔐 KING DEMONS PAIRING CODE');
                     console.log(code);
                     console.log('================================');
+
                     console.log(
                         'Antre kòd sa a nan WhatsApp ou.'
                     );
@@ -197,7 +212,7 @@ async function startConnection() {
                                 .catch(() => {});
                         }
 
-                        // Keep the existing AI status reaction feature.
+                        // EXISTING AI STATUS REACTION
                         aiReactionService.actualiserParametres();
 
                         if (
@@ -207,9 +222,14 @@ async function startConnection() {
                             await aiReactionService.reagirAuStatut(message);
                         }
 
+                        // STATUS REPLY
                         await statusReplyService.replyToStatus(message);
+
                         continue;
                     }
+
+                    // NORMAL MESSAGE AUTO REACTION
+                    await autoReactionService.processMessage(message);
 
                     // NORMAL MESSAGE HANDLER
                     await messageHandler(socket, message);
@@ -223,16 +243,19 @@ async function startConnection() {
             }
         });
 
-        // ANTI-DELETE: recover messages cached by messageHandler.
+        // ANTI-DELETE: RECOVER DELETED MESSAGES
         socket.ev.on('messages.delete', async event => {
             const keys = Array.isArray(event)
                 ? event
                 : (event?.keys || []);
 
-            await messageHandler.handleDeletedMessages(socket, keys);
+            await messageHandler.handleDeletedMessages(
+                socket,
+                keys
+            );
         });
 
-        // ANTI-CALL: reject incoming WhatsApp calls when enabled.
+        // ANTI-CALL: REJECT INCOMING WHATSAPP CALLS
         socket.ev.on('call', async calls => {
             const automation =
                 settingsStore.readSettings().automation || {};
@@ -258,7 +281,7 @@ async function startConnection() {
     } catch (error) {
         reconnecting = false;
 
-        // Si demaraj koneksyon an echwe, anile sesyon aksè a.
+        // INVALIDATE PANEL SESSION IF CONNECTION STARTUP FAILS
         try {
             panelAccessService.invalidateConnectionSession();
         } catch (_) {}
@@ -278,7 +301,7 @@ async function logoutConnection() {
 
     const current = socket;
 
-    // Anile aksè panel la anvan logout WhatsApp la.
+    // INVALIDATE PANEL ACCESS BEFORE LOGOUT
     panelAccessService.invalidateConnectionSession();
 
     await current.logout();
