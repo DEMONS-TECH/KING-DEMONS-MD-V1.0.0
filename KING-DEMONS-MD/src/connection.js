@@ -26,6 +26,7 @@ const statusHandler = require('./statusHadler');
 const statusService = require('../service/statusService');
 const panelAccessService = require('../service/panelAccessService');
 
+const sessionManager = require('./sessionManager');
 const sessions = new Map();
 const SESSION_PATH = path.resolve(config.SESSION_PATH);
 
