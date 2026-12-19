@@ -4,17 +4,12 @@
 require('dotenv').config();
 
 const fs = require('fs');
-const path = require('path');
 
 async function startBot() {
     try {
         const config = require('./src/config');
 
-        const sessionPath = path.resolve(
-            process.env.SESSION_PATH ||
-            config.SESSION_PATH ||
-            '/app/sessions'
-        );
+        const sessionPath = config.SESSION_PATH;
 
         await fs.promises.mkdir(sessionPath, {
             recursive: true
@@ -25,15 +20,52 @@ async function startBot() {
         console.log('🚀 DEMONS-TECH');
         console.log('====================================');
 
-        console.log('[SYSTEM] Session storage ready.');
+        // Verify panel security settings
+        const panelPassword = process.env.PANEL_PASSWORD;
+        const sessionSecret = process.env.PANEL_SESSION_SECRET;
+
+        if (!panelPassword || !sessionSecret) {
+            throw new Error(
+                'PANEL_PASSWORD ak PANEL_SESSION_SECRET obligatwa.'
+            );
+        }
+
+        if (
+            panelPassword.length < 12 ||
+            sessionSecret.length < 32
+        ) {
+            throw new Error(
+                'PANEL_PASSWORD dwe gen 12 karaktè minimòm, ' +
+                'PANEL_SESSION_SECRET dwe gen 32 karaktè minimòm.'
+            );
+        }
+
+        // Restore saved WhatsApp sessions
+        console.log('[SYSTEM] Restoring WhatsApp sessions...');
 
         const connection = require('./src/connection');
 
         await connection.restoreSessions();
 
+        // Start the Express panel
         console.log('[SYSTEM] Starting control panel...');
 
-        require('./panel/server');
+        const app = require('./panel/server');
+
+        const PORT = Number(process.env.PORT || config.PORT || 3000);
+
+        const server = app.listen(PORT, '0.0.0.0', () => {
+            console.log('====================================');
+            console.log('👑 KING DEMONS MD ONLINE');
+            console.log(`[PANEL] Port: ${PORT}`);
+            console.log(`[SESSION] Storage: ${sessionPath}`);
+            console.log('====================================');
+        });
+
+        server.on('error', error => {
+            console.error('[SERVER ERROR]', error);
+            process.exit(1);
+        });
 
     } catch (error) {
         console.error('[BOT START ERROR]', error);
