@@ -10,14 +10,12 @@ const {
 
 const path = require('path');
 const config = require('../config');
-
 const messageHandler = require('./messageHandler');
 const settingsStore = require('./settingsStore');
 
-// AI SERVICE
+// AI
 const aiService = require('../service/ai');
 
-// AI STATUS REACTION
 const AIReactionService =
     require('../service/aiReactionService');
 
@@ -25,19 +23,17 @@ const aiReactionService = new AIReactionService({
     aiService
 });
 
-// NORMAL MESSAGE AUTO REACTION
+// Services ki ekspòte kòm singleton
 const autoReactionService =
     require('../service/autoReactionService');
 
-// AUTOMATION SERVICE
 const automationService =
     require('../service/automationService');
 
-// PROTECTION SERVICE
 const protectionService =
     require('../service/protectionService');
 
-// STATUS REPLY SERVICE
+// Status reply
 const StatusReplyService =
     require('../service/statusReplyService');
 
@@ -45,27 +41,24 @@ const statusReplyService = new StatusReplyService({
     aiService
 });
 
-// STATUS HANDLER
-const statusHandler =
-    require('./statusHadler');
+// Status
+const statusHandler = require('./statusHadler');
+const statusService = require('../service/statusService');
 
-// STATUS SAVER
-const statusService =
-    require('../service/statusService');
-
-// PANEL ACCESS
+// Panel
 const panelAccessService =
     require('../service/panelAccessService');
 
 let socket = null;
-let reconnecting = false;
+let starting = false;
 let pairingRequested = false;
 let activationMessageSent = false;
+let reconnectTimer = null;
 
 const SESSION_PATH = path.resolve(config.SESSION_PATH);
 
 // ==========================================
-// AUTOMATIC ACTIVATION MESSAGE
+// ACTIVATION MESSAGE
 // ==========================================
 
 async function sendActivationMessage(sock) {
@@ -76,9 +69,8 @@ async function sendActivationMessage(sock) {
 
     if (!ownerNumber) {
         console.error(
-            '❌ ACTIVATION MESSAGE: OWNER_NUMBER pa konfigire.'
+            '[ACTIVATION] OWNER_NUMBER pa konfigire.'
         );
-
         return false;
     }
 
@@ -137,14 +129,13 @@ for your new settings to take effect.
         activationMessageSent = true;
 
         console.log(
-            '👑 ACTIVATION MESSAGE SENT TO BOT OWNER.'
+            '[ACTIVATION] Message voye bay pwopriyetè a.'
         );
 
         return true;
-
     } catch (error) {
         console.error(
-            '❌ ACTIVATION MESSAGE ERROR:',
+            '[ACTIVATION ERROR]',
             error.message
         );
 
@@ -153,13 +144,30 @@ for your new settings to take effect.
 }
 
 // ==========================================
-// START WHATSAPP CONNECTION
+// CONNECT SERVICES
+// ==========================================
+
+function connectServices(sock) {
+    aiReactionService.definirSocket(sock);
+    autoReactionService.setSocket(sock);
+    automationService.setSocket(sock);
+    protectionService.setSocket(sock);
+    statusReplyService.setSocket(sock);
+
+    console.log('[SERVICES] Sèvis prensipal yo konekte.');
+}
+
+// ==========================================
+// START CONNECTION
 // ==========================================
 
 async function startConnection() {
-    if (reconnecting) return;
+    if (starting) {
+        console.log('[CONNECTION] Koneksyon deja ap demare.');
+        return socket;
+    }
 
-    reconnecting = true;
+    starting = true;
 
     try {
         console.log('👑 Starting KING DEMONS MD...');
@@ -170,7 +178,7 @@ async function startConnection() {
         const { version } =
             await fetchLatestBaileysVersion();
 
-        socket = makeWASocket({
+        const sock = makeWASocket({
             version,
             auth: state,
             printQRInTerminal: false,
@@ -180,440 +188,295 @@ async function startConnection() {
             generateHighQualityLinkPreview: false
         });
 
-        // ==================================
-        // CONNECT ALL SERVICES
-        // ==================================
+        socket = sock;
 
-        aiReactionService.definirSocket(socket);
+        connectServices(sock);
 
-        console.log(
-            '❤️ AI STATUS REACTION SERVICE CONNECTED'
-        );
-
-        autoReactionService.setSocket(socket);
-
-        console.log(
-            '❤️ AUTO REACTION SERVICE CONNECTED'
-        );
-
-        automationService.setSocket(socket);
-
-        console.log(
-            '⚙️ AUTOMATION SERVICE CONNECTED'
-        );
-
-        protectionService.setSocket(socket);
-
-        console.log(
-            '🛡️ PROTECTION SERVICE CONNECTED'
-        );
-
-        statusReplyService.setSocket(socket);
-
-        console.log(
-            '💬 STATUS REPLY SERVICE CONNECTED'
-        );
-
-        socket.ev.on('creds.update', saveCreds);
+        sock.ev.on('creds.update', saveCreds);
 
         // ==================================
-        // CONNECTION EVENTS
+        // CONNECTION UPDATE
         // ==================================
 
-        socket.ev.on(
-            'connection.update',
-            async (update) => {
+        sock.ev.on('connection.update', async (update) => {
+            const {
+                connection,
+                lastDisconnect
+            } = update;
 
-                const {
-                    connection,
-                    lastDisconnect
-                } = update;
+            if (connection === 'connecting') {
+                console.log('🔄 Connecting to WhatsApp...');
+            }
 
-                if (connection === 'connecting') {
-                    console.log(
-                        '🔄 Connecting to WhatsApp...'
+            // CONNECTION OPEN
+            if (connection === 'open') {
+                console.log('✅ KING DEMONS MD CONNECTED!');
+                console.log(`👑 Bot: ${config.BOT_NAME}`);
+
+                pairingRequested = false;
+
+                try {
+                    panelAccessService.beginConnectionSession();
+                    console.log('[PANEL] Session started.');
+                } catch (error) {
+                    console.error(
+                        '[PANEL SESSION ERROR]',
+                        error.message
                     );
                 }
 
-                // ==============================
-                // CONNECTION SUCCESSFUL
-                // ==============================
+                // Send activation message once per process.
+                await sendActivationMessage(sock);
 
-                if (connection === 'open') {
-                    console.log(
-                        '✅ KING DEMONS MD CONNECTED!'
+                // ALWAYS ONLINE
+                try {
+                    const settings = settingsStore.readSettings();
+                    const automation = settings.automation || {};
+
+                    if (automation.alwaysOnline === true) {
+                        await sock.sendPresenceUpdate('available');
+                    }
+                } catch (error) {
+                    console.error(
+                        '[ALWAYS ONLINE ERROR]',
+                        error.message
                     );
-
-                    console.log(
-                        `👑 Bot: ${config.BOT_NAME}`
-                    );
-
-                    reconnecting = false;
-                    pairingRequested = false;
-
-                    // PANEL SESSION
-                    try {
-                        panelAccessService.beginConnectionSession();
-
-                        console.log(
-                            '🔐 PANEL ACCESS SESSION STARTED'
-                        );
-
-                    } catch (error) {
-                        console.error(
-                            '❌ PANEL ACCESS SESSION ERROR:',
-                            error.message
-                        );
-                    }
-
-                    // AUTOMATIC ACTIVATION MESSAGE
-                    await sendActivationMessage(socket);
-
-                    // ALWAYS ONLINE
-                    try {
-                        const automation =
-                            settingsStore.readSettings().automation || {};
-
-                        if (automation.alwaysOnline === true) {
-                            await socket.sendPresenceUpdate(
-                                'available'
-                            );
-                        }
-
-                    } catch (error) {
-                        console.error(
-                            '❌ ALWAYS ONLINE ERROR:',
-                            error.message
-                        );
-                    }
-                }
-
-                // ==============================
-                // CONNECTION CLOSED
-                // ==============================
-
-                if (connection === 'close') {
-                    reconnecting = false;
-
-                    try {
-                        panelAccessService
-                            .invalidateConnectionSession();
-
-                        console.log(
-                            '🔒 PANEL ACCESS SESSION INVALIDATED'
-                        );
-
-                    } catch (error) {
-                        console.error(
-                            '❌ PANEL ACCESS INVALIDATION ERROR:',
-                            error.message
-                        );
-                    }
-
-                    const statusCode =
-                        lastDisconnect?.error?.output?.statusCode;
-
-                    const shouldReconnect =
-                        statusCode !== DisconnectReason.loggedOut;
-
-                    console.log(
-                        '⚠️ WhatsApp connection closed.'
-                    );
-
-                    if (shouldReconnect) {
-                        console.log(
-                            '🔄 Reconnecting...'
-                        );
-
-                        setTimeout(() => {
-                            startConnection();
-                        }, 5000);
-
-                    } else {
-                        console.log(
-                            '❌ Session logged out. New authentication required.'
-                        );
-                    }
-                }
-
-                // ==============================
-                // PAIRING CODE
-                // ==============================
-
-                if (
-                    connection !== 'open' &&
-                    !socket.authState.creds.registered &&
-                    config.OWNER_NUMBER &&
-                    !pairingRequested
-                ) {
-                    pairingRequested = true;
-
-                    try {
-                        const phoneNumber =
-                            config.OWNER_NUMBER.replace(/\D/g, '');
-
-                        const code =
-                            await socket.requestPairingCode(
-                                phoneNumber
-                            );
-
-                        console.log(
-                            '================================'
-                        );
-
-                        console.log(
-                            '🔐 KING DEMONS PAIRING CODE'
-                        );
-
-                        console.log(code);
-
-                        console.log(
-                            '================================'
-                        );
-
-                        console.log(
-                            'Antre kòd sa a nan WhatsApp ou.'
-                        );
-
-                    } catch (error) {
-                        pairingRequested = false;
-
-                        console.error(
-                            '❌ Pairing Code Error:',
-                            error.message
-                        );
-                    }
                 }
             }
-        );
 
-        // ==========================================
-        // INCOMING WHATSAPP MESSAGES
-        // ==========================================
+            // CONNECTION CLOSED
+            if (connection === 'close') {
+                try {
+                    panelAccessService.invalidateConnectionSession();
+                } catch (error) {
+                    console.error(
+                        '[PANEL INVALIDATION ERROR]',
+                        error.message
+                    );
+                }
 
-        socket.ev.on(
-            'messages.upsert',
-            async ({ messages, type }) => {
+                const statusCode =
+                    lastDisconnect?.error?.output?.statusCode;
 
-                if (type !== 'notify') return;
+                const shouldReconnect =
+                    statusCode !== DisconnectReason.loggedOut;
 
-                for (const message of messages) {
-                    try {
-                        if (!message?.key) continue;
+                console.log('⚠️ WhatsApp connection closed.');
 
-                        // ==============================
-                        // WHATSAPP STATUS EVENTS
-                        // ==============================
+                if (socket === sock) {
+                    socket = null;
+                }
 
-                        if (
-                            message.key.remoteJid ===
-                            'status@broadcast'
-                        ) {
-                            const automation =
-                                settingsStore.readSettings()
-                                    .automation || {};
+                if (shouldReconnect) {
+                    console.log('🔄 Reconnecting in 5 seconds...');
 
-                            // STATUS HANDLER
-                            await statusHandler.handleStatus(
-                                socket,
-                                message
-                            );
+                    if (reconnectTimer) {
+                        clearTimeout(reconnectTimer);
+                    }
 
-                            // SAVE STATUS PHOTO / VIDEO
-                            await statusService.captureStatus(
-                                message
-                            );
+                    reconnectTimer = setTimeout(() => {
+                        reconnectTimer = null;
+                        startConnection();
+                    }, 5000);
+                } else {
+                    console.log(
+                        '❌ Session logged out. New authentication required.'
+                    );
+                }
+            }
 
-                            // STATUS SEEN
-                            if (automation.statusSeen === true) {
-                                await socket.readMessages([
-                                    message.key
-                                ]).catch(() => {});
-                            }
+            // PAIRING CODE
+            // Use state.creds, not sock.authState.creds.
+            if (
+                connection !== 'open' &&
+                state.creds.registered !== true &&
+                config.OWNER_NUMBER &&
+                !pairingRequested
+            ) {
+                pairingRequested = true;
 
-                            // AI STATUS REACTION
-                            aiReactionService.actualiserParametres();
+                try {
+                    const phoneNumber =
+                        String(config.OWNER_NUMBER).replace(/\D/g, '');
 
-                            if (
-                                automation.statusReact === true ||
-                                settingsStore.readSettings()
-                                    .autoReaction?.enabled === true
-                            ) {
-                                await aiReactionService
-                                    .reagirAuStatut(message);
-                            }
+                    const code = await sock.requestPairingCode(
+                        phoneNumber
+                    );
 
-                            // STATUS REPLY
-                            await statusReplyService.replyToStatus(
-                                message
-                            );
+                    console.log('================================');
+                    console.log('🔐 KING DEMONS PAIRING CODE');
+                    console.log(code);
+                    console.log('================================');
+                    console.log('Antre kòd sa a nan WhatsApp ou.');
+                } catch (error) {
+                    pairingRequested = false;
 
-                            continue;
-                        }
+                    console.error(
+                        '[PAIRING CODE ERROR]',
+                        error.message
+                    );
+                }
+            }
+        });
 
-                        // ==============================
-                        // IGNORE BOT'S OWN MESSAGES
-                        // ==============================
+        // ==================================
+        // INCOMING MESSAGES
+        // ==================================
 
-                        if (message.key.fromMe) continue;
+        sock.ev.on('messages.upsert', async ({ messages, type }) => {
+            if (type !== 'notify') return;
 
-                        // ==============================
-                        // GROUP PROTECTION
-                        // ==============================
+            for (const message of messages) {
+                try {
+                    if (!message?.key) continue;
 
-                        await protectionService.processMessage(
+                    // WHATSAPP STATUS
+                    if (
+                        message.key.remoteJid === 'status@broadcast'
+                    ) {
+                        const settings = settingsStore.readSettings();
+                        const automation = settings.automation || {};
+
+                        await statusHandler.handleStatus(
+                            sock,
                             message
                         );
 
-                        // ==============================
-                        // NORMAL MESSAGE AUTOMATION
-                        // ==============================
+                        // Save received status media.
+                        await statusService.captureStatus(message);
 
-                        await automationService.processMessage(
-                            message,
-                            async () => {
-
-                                // AUTO REACTION
-                                await autoReactionService
-                                    .processMessage(message);
-
-                                // COMMAND HANDLER
-                                await messageHandler(
-                                    socket,
-                                    message
-                                );
-                            }
-                        );
-
-                    } catch (error) {
-                        console.error(
-                            '❌ Message Handler Error:',
-                            error
-                        );
-                    }
-                }
-            }
-        );
-
-        // ==========================================
-        // ANTI-DELETE
-        // ==========================================
-
-        socket.ev.on(
-            'messages.delete',
-            async (event) => {
-
-                try {
-                    const keys = Array.isArray(event)
-                        ? event
-                        : (event?.keys || []);
-
-                    await messageHandler.handleDeletedMessages(
-                        socket,
-                        keys
-                    );
-
-                } catch (error) {
-                    console.error(
-                        '❌ ANTI-DELETE ERROR:',
-                        error
-                    );
-                }
-            }
-        );
-
-        // ==========================================
-        // ANTI-CALL
-        // ==========================================
-
-        socket.ev.on(
-            'call',
-            async (calls) => {
-
-                try {
-                    const automation =
-                        settingsStore.readSettings()
-                            .automation || {};
-
-                    if (
-                        automation.antiCall !== true ||
-                        !Array.isArray(calls)
-                    ) {
-                        return;
-                    }
-
-                    for (const call of calls) {
-                        if (
-                            call?.id &&
-                            call?.from &&
-                            typeof socket.rejectCall === 'function'
-                        ) {
-                            await socket.rejectCall(
-                                call.id,
-                                call.from
-                            ).catch(() => {});
+                        if (automation.statusSeen === true) {
+                            await sock.readMessages([
+                                message.key
+                            ]).catch(() => {});
                         }
+
+                        aiReactionService.actualiserParametres();
+
+                        if (
+                            automation.statusReact === true ||
+                            settings.autoReaction?.enabled === true
+                        ) {
+                            await aiReactionService.reagirAuStatut(
+                                message
+                            );
+                        }
+
+                        await statusReplyService.replyToStatus(
+                            message
+                        );
+
+                        continue;
                     }
+
+                    // Ignore bot's own messages.
+                    if (message.key.fromMe) continue;
+
+                    // Protection
+                    await protectionService.processMessage(message);
+
+                    // Automation + command handler
+                    await automationService.processMessage(
+                        message,
+                        async () => {
+                            await autoReactionService.processMessage(
+                                message
+                            );
+
+                            await messageHandler(sock, message);
+                        }
+                    );
 
                 } catch (error) {
                     console.error(
-                        '❌ ANTI-CALL ERROR:',
+                        '[MESSAGE EVENT ERROR]',
                         error
                     );
                 }
             }
-        );
+        });
 
-        return socket;
+        // ==================================
+        // ANTI-CALL
+        // ==================================
+
+        sock.ev.on('call', async (calls) => {
+            try {
+                const settings = settingsStore.readSettings();
+                const automation = settings.automation || {};
+
+                if (
+                    automation.antiCall !== true ||
+                    !Array.isArray(calls)
+                ) {
+                    return;
+                }
+
+                for (const call of calls) {
+                    if (
+                        call?.id &&
+                        call?.from &&
+                        typeof sock.rejectCall === 'function'
+                    ) {
+                        await sock.rejectCall(
+                            call.id,
+                            call.from
+                        ).catch(() => {});
+                    }
+                }
+            } catch (error) {
+                console.error('[ANTI-CALL ERROR]', error);
+            }
+        });
+
+        return sock;
 
     } catch (error) {
-        reconnecting = false;
+        console.error('[CONNECTION START ERROR]', error);
 
-        try {
-            panelAccessService.invalidateConnectionSession();
-        } catch (_) {}
+        if (socket) {
+            socket = null;
+        }
 
-        console.error(
-            '❌ Connection Error:',
-            error
-        );
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+        }
 
-        setTimeout(() => {
+        reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
             startConnection();
         }, 5000);
+
+        return null;
+
+    } finally {
+        starting = false;
     }
 }
 
 // ==========================================
-// LOGOUT WHATSAPP CONNECTION
+// LOGOUT
 // ==========================================
 
 async function logoutConnection() {
     if (!socket) {
-        throw new Error(
-            'WhatsApp pa konekte.'
-        );
+        throw new Error('WhatsApp pa konekte.');
     }
 
-    const current = socket;
+    const currentSocket = socket;
 
     try {
         panelAccessService.invalidateConnectionSession();
 
-        await current.logout();
+        await currentSocket.logout();
 
-        if (socket === current) {
+        if (socket === currentSocket) {
             socket = null;
         }
 
         return true;
-
     } catch (error) {
-        console.error(
-            '❌ LOGOUT ERROR:',
-            error
-        );
-
+        console.error('[LOGOUT ERROR]', error);
         throw error;
     }
 }
