@@ -28,6 +28,12 @@ const settingsStore =
 const panelSettingsService =
     require("../service/panelSettingsService");
 
+const connectionManager = require("../src/connection");
+
+const pairingAttempts = new Map();
+
+const PAIRING_COOLDOWN = 60 * 1000;
+
 const app = express();
 
 // HOSTING PORT FIRST
@@ -541,6 +547,133 @@ app.get(
         );
     }
 );
+
+// =========================================
+// MULTI-SESSION WHATSAPP PAIRING
+// =========================================
+
+app.post("/api/whatsapp/pair", async (req, res) => {
+    const phoneNumber = String(
+        req.body?.phoneNumber || ""
+    ).replace(/\D/g, "");
+
+    if (
+        phoneNumber.length < 8 ||
+        phoneNumber.length > 15
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Nimewo WhatsApp la pa valab."
+        });
+    }
+
+    const clientKey = `${getClientKey(req)}:${phoneNumber}`;
+    const lastAttempt = pairingAttempts.get(clientKey);
+
+    if (
+        lastAttempt &&
+        Date.now() - lastAttempt < PAIRING_COOLDOWN
+    ) {
+        return res.status(429).json({
+            success: false,
+            message: "Tanpri tann anvan ou mande yon lòt kòd."
+        });
+    }
+
+    try {
+        pairingAttempts.set(clientKey, Date.now());
+
+        await connectionManager.startConnection(
+            phoneNumber,
+            phoneNumber
+        );
+
+        req.session.pairingPhone = phoneNumber;
+
+        await new Promise((resolve, reject) => {
+            req.session.save(error => {
+                if (error) return reject(error);
+                resolve();
+            });
+        });
+
+        return res.json({
+            success: true,
+            status: "waiting",
+            message: "Nou ap prepare kòd koneksyon an."
+        });
+
+    } catch (error) {
+        console.error("[PAIRING START ERROR]", error);
+
+        pairingAttempts.delete(clientKey);
+
+        return res.status(500).json({
+            success: false,
+            message: "Nou pa kapab kreye sesyon an."
+        });
+    }
+});
+
+// GET PAIRING CODE
+app.get("/api/whatsapp/pair/:phoneNumber", (req, res) => {
+    const phoneNumber = String(
+        req.params.phoneNumber || ""
+    ).replace(/\D/g, "");
+
+    if (
+        !req.session ||
+        req.session.pairingPhone !== phoneNumber
+    ) {
+        return res.status(403).json({
+            success: false,
+            message: "Aksè refize."
+        });
+    }
+
+    const code = connectionManager.getPairingCode(
+        phoneNumber
+    );
+
+    if (!code) {
+        return res.json({
+            success: true,
+            status: "waiting",
+            code: null
+        });
+    }
+
+    return res.json({
+        success: true,
+        status: "ready",
+        code,
+        expiresIn: 20
+    });
+});
+
+// CHECK CONNECTION STATUS
+app.get("/api/whatsapp/status/:phoneNumber", (req, res) => {
+    const phoneNumber = String(
+        req.params.phoneNumber || ""
+    ).replace(/\D/g, "");
+
+    if (
+        !req.session ||
+        req.session.pairingPhone !== phoneNumber
+    ) {
+        return res.status(403).json({
+            success: false,
+            message: "Aksè refize."
+        });
+    }
+
+    const sock = connectionManager.getSocket(phoneNumber);
+
+    return res.json({
+        success: true,
+        connected: Boolean(sock?.user)
+    });
+});
 
 // HEALTH CHECK - PUBLIC
 app.get("/api/health", (req, res) => {
