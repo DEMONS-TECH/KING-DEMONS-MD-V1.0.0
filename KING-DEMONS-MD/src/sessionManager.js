@@ -12,29 +12,30 @@ const config = require('../config');
 
 class SessionManager {
     constructor() {
-        this.baseSessionPath = path.resolve(
-            process.cwd(),
-            'sessions'
+        this.basePath = path.resolve(
+            config.SESSION_PATH
         );
 
         this.sessions = new Map();
+        this.defaultSessionId = 'default';
     }
 
-    // Kreye dosye session yon itilizate
-    async createSessionDirectory(sessionId) {
-        const safeId = String(sessionId).replace(
-            /[^0-9a-zA-Z_-]/g,
+    normalizeId(sessionId = this.defaultSessionId) {
+        const id = String(sessionId).replace(
+            /[^a-zA-Z0-9_-]/g,
             ''
         );
 
-        if (!safeId) {
-            throw new Error('Invalid session ID');
+        if (!id) {
+            throw new Error('Session ID pa valab.');
         }
 
-        const sessionPath = path.join(
-            this.baseSessionPath,
-            safeId
-        );
+        return id;
+    }
+
+    async createSessionDirectory(sessionId = this.defaultSessionId) {
+        const id = this.normalizeId(sessionId);
+        const sessionPath = path.join(this.basePath, id);
 
         await fs.promises.mkdir(sessionPath, {
             recursive: true
@@ -43,23 +44,15 @@ class SessionManager {
         return sessionPath;
     }
 
-    // Chaje yon session endepandan
-    async loadSession(sessionId) {
-        const safeId = String(sessionId).replace(
-            /[^0-9a-zA-Z_-]/g,
-            ''
-        );
+    async loadSession(sessionId = this.defaultSessionId) {
+        const id = this.normalizeId(sessionId);
 
-        if (!safeId) {
-            throw new Error('Invalid session ID');
-        }
-
-        if (this.sessions.has(safeId)) {
-            return this.sessions.get(safeId);
+        if (this.sessions.has(id)) {
+            return this.sessions.get(id);
         }
 
         const sessionPath =
-            await this.createSessionDirectory(safeId);
+            await this.createSessionDirectory(id);
 
         const {
             state,
@@ -67,64 +60,54 @@ class SessionManager {
         } = await useMultiFileAuthState(sessionPath);
 
         const session = {
-            id: safeId,
+            id,
             path: sessionPath,
             state,
             saveCreds,
             initialized: true
         };
 
-        this.sessions.set(safeId, session);
+        this.sessions.set(id, session);
 
-        console.log(
-            `✅ Session loaded: ${safeId}`
-        );
+        console.log(`[SESSION] Loaded: ${id}`);
 
         return session;
     }
 
-    // Verifye si yon session anrejistre
-    isRegistered(sessionId) {
-        const session = this.sessions.get(
-            String(sessionId)
-        );
+    getSession(sessionId = this.defaultSessionId) {
+        const id = this.normalizeId(sessionId);
+        return this.sessions.get(id) || null;
+    }
 
+    isRegistered(sessionId = this.defaultSessionId) {
         return Boolean(
-            session?.state?.creds?.registered
+            this.getSession(sessionId)?.state?.creds?.registered
         );
     }
 
-    // Retounen yon session
-    getSession(sessionId) {
-        return this.sessions.get(
-            String(sessionId)
-        ) || null;
+    getSessionPath(sessionId = this.defaultSessionId) {
+        return this.getSession(sessionId)?.path ||
+            path.join(
+                this.basePath,
+                this.normalizeId(sessionId)
+            );
     }
 
-    // Retounen auth state
-    getAuthState(sessionId) {
+    getAuthState(sessionId = this.defaultSessionId) {
         return this.getSession(sessionId)?.state || null;
     }
 
-    // Retounen fonksyon save credentials
-    getSaveCreds(sessionId) {
+    getSaveCreds(sessionId = this.defaultSessionId) {
         return this.getSession(sessionId)?.saveCreds || null;
     }
 
-    // Retounen chemen session
-    getSessionPath(sessionId) {
-        return this.getSession(sessionId)?.path || null;
-    }
-
-    // Lis session ki chaje yo
     getAllSessions() {
         return Array.from(this.sessions.keys());
     }
 
-    // Retire session nan memwa
     removeSession(sessionId) {
         return this.sessions.delete(
-            String(sessionId)
+            this.normalizeId(sessionId)
         );
     }
 }
