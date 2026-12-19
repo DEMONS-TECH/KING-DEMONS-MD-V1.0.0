@@ -1,6 +1,7 @@
+
 /* =========================================
    KING DEMONS MD V1.0.0
-   DASHBOARD APP
+   MULTI-SESSION DASHBOARD
    DEMONS-TECH
 ========================================= */
 
@@ -11,7 +12,6 @@ const PANEL_CONFIG = {
     refreshInterval: 15000
 };
 
-// HTML ELEMENTS
 const botStatus = document.getElementById("botStatus");
 const panelStatus = document.getElementById("panelStatus");
 const botVersion = document.getElementById("botVersion");
@@ -20,36 +20,40 @@ const musicButton = document.getElementById("musicButton");
 const panelMusic = document.getElementById("panelMusic");
 const logoutButton = document.getElementById("logoutButton");
 
-// UPDATE PANEL STATUS
+const pairingForm = document.getElementById("pairingForm");
+const phoneInput = document.getElementById("phoneNumber");
+const pairButton = document.getElementById("pairButton");
+const pairingMessage = document.getElementById("pairingMessage");
+const pairingResult = document.getElementById("pairingResult");
+const pairingCodeElement = document.getElementById("pairingCode");
+const pairingCountdown = document.getElementById("pairingCountdown");
+const connectionStatus = document.getElementById("connectionStatus");
+
+let activePhoneNumber = "";
+let pairingPollTimer = null;
+let statusPollTimer = null;
+let countdownTimer = null;
+let pairingSeconds = 0;
+
 function setPanelStatus(status) {
-    if (panelStatus) {
-        panelStatus.textContent = status;
-    }
+    if (panelStatus) panelStatus.textContent = status;
 }
 
-// UPDATE BOT STATUS
 function setBotStatus(status) {
-    if (botStatus) {
-        botStatus.textContent = status;
-    }
+    if (botStatus) botStatus.textContent = status;
 }
 
-// UPDATE VERSION
 function setBotVersion(version) {
     if (botVersion) {
         botVersion.textContent = version || PANEL_CONFIG.version;
     }
 }
 
-// CHECK PANEL HEALTH
 async function checkPanelHealth() {
     try {
         const response = await fetch(
             PANEL_CONFIG.healthEndpoint,
-            {
-                method: "GET",
-                cache: "no-store"
-            }
+            { method: "GET", cache: "no-store" }
         );
 
         if (!response.ok) {
@@ -67,18 +71,15 @@ async function checkPanelHealth() {
         setBotVersion(data.version);
 
         return data;
-
     } catch (error) {
         console.error("[KING DEMONS]", error.message);
-
         setPanelStatus("OFFLINE");
         setBotStatus("UNKNOWN");
-
         return null;
     }
 }
 
-// MUSIC BUTTON
+// MUSIC
 function updateMusicButton(isPlaying) {
     if (!musicButton) return;
 
@@ -87,7 +88,6 @@ function updateMusicButton(isPlaying) {
         : "▶ Play Music";
 }
 
-// TOGGLE MUSIC
 async function toggleMusic() {
     if (!panelMusic) return;
 
@@ -95,19 +95,16 @@ async function toggleMusic() {
         try {
             await panelMusic.play();
             updateMusicButton(true);
-
         } catch (error) {
             console.error("[MUSIC]", error.message);
             updateMusicButton(false);
         }
-
     } else {
         panelMusic.pause();
         updateMusicButton(false);
     }
 }
 
-// MUSIC EVENTS
 if (musicButton && panelMusic) {
     musicButton.addEventListener("click", toggleMusic);
 
@@ -124,9 +121,7 @@ if (musicButton && panelMusic) {
 
 // ADMIN LOGOUT
 async function logoutAdmin() {
-    if (!confirm("Are you sure you want to logout?")) {
-        return;
-    }
+    if (!confirm("Are you sure you want to logout?")) return;
 
     if (logoutButton) {
         logoutButton.disabled = true;
@@ -144,16 +139,12 @@ async function logoutAdmin() {
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-            throw new Error(
-                result.message || "Logout failed."
-            );
+            throw new Error(result.message || "Logout failed.");
         }
 
         window.location.replace("/login");
-
     } catch (error) {
         console.error("[LOGOUT]", error.message);
-
         alert("Unable to logout. Please try again.");
 
         if (logoutButton) {
@@ -163,21 +154,229 @@ async function logoutAdmin() {
     }
 }
 
-// LOGOUT BUTTON EVENT
 if (logoutButton) {
     logoutButton.addEventListener("click", logoutAdmin);
 }
 
-// REFRESH DASHBOARD
+// PAIRING HELPERS
+function stopPairingTimers() {
+    if (pairingPollTimer) clearInterval(pairingPollTimer);
+    if (statusPollTimer) clearInterval(statusPollTimer);
+    if (countdownTimer) clearInterval(countdownTimer);
+
+    pairingPollTimer = null;
+    statusPollTimer = null;
+    countdownTimer = null;
+}
+
+function showPairingMessage(message, isError = false) {
+    if (!pairingMessage) return;
+
+    pairingMessage.textContent = message;
+    pairingMessage.style.color = isError ? "#ff6b6b" : "inherit";
+}
+
+function hidePairingCode() {
+    if (pairingResult) pairingResult.hidden = true;
+    if (pairingCodeElement) pairingCodeElement.textContent = "--------";
+    if (pairingCountdown) pairingCountdown.textContent = "";
+}
+
+function startCountdown(seconds) {
+    pairingSeconds = seconds;
+
+    if (pairingResult) pairingResult.hidden = false;
+
+    if (countdownTimer) clearInterval(countdownTimer);
+
+    function update() {
+        if (pairingCountdown) {
+            pairingCountdown.textContent =
+                `Code display expires in ${pairingSeconds}s`;
+        }
+
+        if (pairingSeconds <= 0) {
+            if (pairingCodeElement) {
+                pairingCodeElement.textContent = "EXPIRED";
+            }
+
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            return;
+        }
+
+        pairingSeconds--;
+    }
+
+    update();
+    countdownTimer = setInterval(update, 1000);
+}
+
+async function pollPairingCode() {
+    if (!activePhoneNumber) return;
+
+    try {
+        const response = await fetch(
+            `/api/whatsapp/pair/${encodeURIComponent(activePhoneNumber)}`,
+            {
+                method: "GET",
+                cache: "no-store"
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Pairing request failed.");
+        }
+
+        if (result.status === "ready" && result.code) {
+            stopPairingTimers();
+
+            if (pairingCodeElement) {
+                pairingCodeElement.textContent = result.code;
+            }
+
+            startCountdown(Number(result.expiresIn) || 20);
+
+            showPairingMessage(
+                "Pairing code ready. Enter it in WhatsApp Linked Devices."
+            );
+
+            startConnectionStatusPolling();
+            return;
+        }
+
+        showPairingMessage("Waiting for WhatsApp pairing code...");
+    } catch (error) {
+        console.error("[PAIRING POLL]", error.message);
+        showPairingMessage(error.message, true);
+        stopPairingTimers();
+        if (pairButton) pairButton.disabled = false;
+    }
+}
+
+async function checkWhatsAppStatus() {
+    if (!activePhoneNumber) return;
+
+    try {
+        const response = await fetch(
+            `/api/whatsapp/status/${encodeURIComponent(activePhoneNumber)}`,
+            { cache: "no-store" }
+        );
+
+        const result = await response.json();
+
+        if (response.ok && result.connected) {
+            stopPairingTimers();
+            hidePairingCode();
+
+            if (connectionStatus) {
+                connectionStatus.textContent = "Status: CONNECTED";
+                connectionStatus.style.color = "#22c55e";
+            }
+
+            showPairingMessage("WhatsApp connected successfully!");
+
+            if (pairButton) {
+                pairButton.disabled = false;
+                pairButton.textContent = "Generate Pairing Code";
+            }
+
+            return true;
+        }
+    } catch (error) {
+        console.error("[STATUS CHECK]", error.message);
+    }
+
+    return false;
+}
+
+function startConnectionStatusPolling() {
+    if (statusPollTimer) clearInterval(statusPollTimer);
+
+    statusPollTimer = setInterval(async () => {
+        const connected = await checkWhatsAppStatus();
+
+        if (connected) {
+            stopPairingTimers();
+        }
+    }, 3000);
+}
+
+// GENERATE PAIRING CODE
+if (pairingForm) {
+    pairingForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        stopPairingTimers();
+        hidePairingCode();
+
+        const phoneNumber = String(phoneInput?.value || "")
+            .replace(/\D/g, "");
+
+        if (phoneNumber.length < 8 || phoneNumber.length > 15) {
+            showPairingMessage("Enter a valid phone number.", true);
+            return;
+        }
+
+        activePhoneNumber = phoneNumber;
+
+        if (pairButton) {
+            pairButton.disabled = true;
+            pairButton.textContent = "Connecting...";
+        }
+
+        if (connectionStatus) {
+            connectionStatus.textContent = "Status: CONNECTING";
+            connectionStatus.style.color = "inherit";
+        }
+
+        showPairingMessage("Preparing your WhatsApp session...");
+
+        try {
+            const response = await fetch("/api/whatsapp/pair", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ phoneNumber })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Unable to start WhatsApp session."
+                );
+            }
+
+            showPairingMessage(
+                "Session started. Waiting for pairing code..."
+            );
+
+            pairingPollTimer = setInterval(pollPairingCode, 1000);
+            await pollPairingCode();
+
+        } catch (error) {
+            console.error("[PAIRING]", error.message);
+            showPairingMessage(error.message, true);
+
+            if (pairButton) {
+                pairButton.disabled = false;
+                pairButton.textContent = "Generate Pairing Code";
+            }
+        }
+    });
+}
+
+// DASHBOARD
 async function refreshDashboard() {
     await checkPanelHealth();
 }
 
-// START DASHBOARD
 async function startDashboard() {
-    console.log(
-        "KING DEMONS MD - Dashboard Started"
-    );
+    console.log("KING DEMONS MD - Multi-Session Dashboard Started");
 
     await refreshDashboard();
 
@@ -187,12 +386,8 @@ async function startDashboard() {
     );
 }
 
-// INITIALIZE
 if (document.readyState === "loading") {
-    document.addEventListener(
-        "DOMContentLoaded",
-        startDashboard
-    );
+    document.addEventListener("DOMContentLoaded", startDashboard);
 } else {
     startDashboard();
 }
