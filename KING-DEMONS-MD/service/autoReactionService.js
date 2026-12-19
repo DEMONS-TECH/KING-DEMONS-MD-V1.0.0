@@ -6,8 +6,10 @@ const aiService = require('./ai');
 const emojisDisponibles = require('../assets/reactionEmojis');
 
 class AutoReactionService {
-    constructor() {
+    constructor(sessionId = 'default') {
         this.socket = null;
+        this.sessionId = sessionId;
+        this.settings = settingsStore.createSessionStore(sessionId);
         this.processedMessages = new Set();
     }
 
@@ -15,8 +17,13 @@ class AutoReactionService {
         this.socket = socket;
     }
 
+    setSessionId(sessionId) {
+        this.sessionId = sessionId;
+        this.settings = settingsStore.createSessionStore(sessionId);
+    }
+
     getSettings() {
-        return settingsStore.readSettings();
+        return this.settings.readSettings();
     }
 
     isEnabled() {
@@ -191,15 +198,20 @@ Règles :
         this.processedMessages.add(messageId);
 
         if (this.processedMessages.size > 2000) {
-            const first = this.processedMessages.values().next().value;
+            const first =
+                this.processedMessages.values().next().value;
+
             this.processedMessages.delete(first);
         }
 
         try {
             await sock.readMessages([key]).catch(() => {});
 
-            const messageText = this.extractMessageContent(message);
-            const mode = settings.autoReaction?.mode || 'ai';
+            const messageText =
+                this.extractMessageContent(message);
+
+            const mode =
+                settings.autoReaction?.mode || 'ai';
 
             const emoji = mode === 'random'
                 ? this.chooseRandomEmoji()
@@ -238,9 +250,10 @@ Règles :
     }
 }
 
-// Chak sesyon ap kreye pwòp instance pa li.
 const defaultInstance = new AutoReactionService();
 
 module.exports = defaultInstance;
-module.exports.createInstance = () => new AutoReactionService();
+module.exports.createInstance = (sessionId) =>
+    new AutoReactionService(sessionId);
+
 module.exports.AutoReactionService = AutoReactionService;
