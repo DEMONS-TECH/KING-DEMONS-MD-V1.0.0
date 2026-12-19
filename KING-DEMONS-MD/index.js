@@ -24,8 +24,13 @@ async function startBot() {
         console.log('👑 KING DEMONS MD V1.0.0');
         console.log('🚀 DEMONS-TECH');
         console.log('====================================');
+
         console.log('[SYSTEM] Session storage ready.');
-        console.log(`[SYSTEM] Storage: ${sessionPath}`);
+
+        const connection = require('./src/connection');
+
+        await connection.restoreSessions();
+
         console.log('[SYSTEM] Starting control panel...');
 
         require('./panel/server');
