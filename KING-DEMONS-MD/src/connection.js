@@ -8,172 +8,137 @@ const {
     fetchLatestBaileysVersion
 } = require('@whiskeysockets/baileys');
 
+const fs = require('fs');
 const path = require('path');
 const config = require('../config');
-const messageHandler = require('./messageHandler');
 const settingsStore = require('./settingsStore');
+const messageHandler = require('./messageHandler');
 
-// AI
 const aiService = require('../service/ai');
 
-const AIReactionService =
-    require('../service/aiReactionService');
+const AIReactionService = require('../service/aiReactionService');
+const AutoReactionService = require('../service/autoReactionService');
+const AutomationService = require('../service/automationService');
+const ProtectionService = require('../service/protectionService');
+const StatusReplyService = require('../service/statusReplyService');
 
-const aiReactionService = new AIReactionService({
-    aiService
-});
-
-// Services ki ekspòte kòm singleton
-const autoReactionService =
-    require('../service/autoReactionService');
-
-const automationService =
-    require('../service/automationService');
-
-const protectionService =
-    require('../service/protectionService');
-
-// Status reply
-const StatusReplyService =
-    require('../service/statusReplyService');
-
-const statusReplyService = new StatusReplyService({
-    aiService
-});
-
-// Status
 const statusHandler = require('./statusHadler');
 const statusService = require('../service/statusService');
+const panelAccessService = require('../service/panelAccessService');
 
-// Panel
-const panelAccessService =
-    require('../service/panelAccessService');
-
-let socket = null;
-let starting = false;
-let pairingRequested = false;
-let activationMessageSent = false;
-let reconnectTimer = null;
-
+const sessions = new Map();
 const SESSION_PATH = path.resolve(config.SESSION_PATH);
 
-// ==========================================
-// ACTIVATION MESSAGE
-// ==========================================
+function normalizeNumber(number) {
+    return String(number || '').replace(/\D/g, '');
+}
 
-async function sendActivationMessage(sock) {
-    if (activationMessageSent) return false;
+function createServices(sock) {
+    const autoReactionService =
+        new AutoReactionService.constructor();
 
-    const ownerNumber = String(config.OWNER_NUMBER || '')
-        .replace(/\D/g, '');
+    const automationService =
+        new AutomationService.constructor();
 
-    if (!ownerNumber) {
-        console.error(
-            '[ACTIVATION] OWNER_NUMBER pa konfigire.'
-        );
-        return false;
-    }
+    const protectionService =
+        new ProtectionService.constructor();
 
-    const ownerJid = `${ownerNumber}@s.whatsapp.net`;
+    const aiReactionService =
+        new AIReactionService({ aiService });
 
-    const activationMessage =
-`╭━━━━━━━━━━━⟪ 👑 ⟫━━━━━━━━━━━╮
-        ⚜️𝐊𝐈𝐍𝐆 𝐃𝐄𝐌𝐎𝐍𝐒 𝐌𝐃 V1.0.0 ⚜️
-╰━━━━━━━━━━━⟪ 👹 ⟫━━━━━━━━━━━╯
+    const statusReplyService =
+        new StatusReplyService({ aiService });
 
-      ✦ 𝐒𝐘𝐒𝐓𝐄𝐌 𝐀𝐂𝐓𝐈𝐕𝐀𝐓𝐈𝐎𝐍 ✦
+    autoReactionService.setSocket(sock);
+    automationService.setSocket(sock);
+    protectionService.setSocket(sock);
+    aiReactionService.definirSocket(sock);
+    statusReplyService.setSocket(sock);
 
-◈ Your bot is currently being activated.
-◈ Please wait approximately 03 minutes
-for the activation process to complete.
+    return {
+        autoReactionService,
+        automationService,
+        protectionService,
+        aiReactionService,
+        statusReplyService
+    };
+}
 
-⏳ ACTIVATION TIME: 03 MINUTES
+async function sendActivationMessage(sock, phoneNumber) {
+    const ownerNumber = normalizeNumber(phoneNumber);
 
-✧ After activation, use the command:
-".alive"
+    if (!ownerNumber) return false;
 
-⚠️ ACTIVATION TROUBLESHOOTING
-├─ If your bot fails to activate:
-├─ Log out of your WhatsApp session.
-└─ Re-link your WhatsApp account.
+    const text =
+`╭━━━━━━━━━━━━━━━━━━━━╮
+   👑 KING DEMONS MD V1.0.0
+╰━━━━━━━━━━━━━━━━━━━━╯
 
-━━━━━━━━━━━〔 ⚙️ 〕━━━━━━━━━━━
-𝐒𝐘𝐒𝐓𝐄𝐌 𝐒𝐄𝐓𝐓𝐈𝐍𝐆𝐒
+✅ Your WhatsApp bot is connected!
 
-◈ To customize your bot settings, use:
-".settings"
+Use the command:
+.alive
 
-◈ WEB PANEL LOGIN
-Enter your country code and phone number
-without the leading zero.
+⚙️ Settings:
+.settings
 
-✧ Example: "509XXXXXXXX"
-
-◈ APPLYING NEW SETTINGS
-Please wait approximately 03 minutes
-for your new settings to take effect.
-
-━━━━━━━━━━━〔 👑 〕━━━━━━━━━━━
-
-          ⚜️ *BY DEMONS TECH* ⚜️
-
-      👹 THANK YOU FOR CHOOSING US!
-
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯`;
+👹 BY DEMONS TECH`;
 
     try {
-        await sock.sendMessage(ownerJid, {
-            text: activationMessage
-        });
-
-        activationMessageSent = true;
-
-        console.log(
-            '[ACTIVATION] Message voye bay pwopriyetè a.'
+        await sock.sendMessage(
+            `${ownerNumber}@s.whatsapp.net`,
+            { text }
         );
 
         return true;
     } catch (error) {
-        console.error(
-            '[ACTIVATION ERROR]',
-            error.message
-        );
-
+        console.error('[ACTIVATION ERROR]', error.message);
         return false;
     }
 }
 
-// ==========================================
-// CONNECT SERVICES
-// ==========================================
+async function startConnection(sessionId, phoneNumber) {
+    const number = normalizeNumber(phoneNumber || sessionId);
 
-function connectServices(sock) {
-    aiReactionService.definirSocket(sock);
-    autoReactionService.setSocket(sock);
-    automationService.setSocket(sock);
-    protectionService.setSocket(sock);
-    statusReplyService.setSocket(sock);
-
-    console.log('[SERVICES] Sèvis prensipal yo konekte.');
-}
-
-// ==========================================
-// START CONNECTION
-// ==========================================
-
-async function startConnection() {
-    if (starting) {
-        console.log('[CONNECTION] Koneksyon deja ap demare.');
-        return socket;
+    if (!number || number.length < 8 || number.length > 15) {
+        throw new Error('Nimewo WhatsApp la pa valab.');
     }
 
-    starting = true;
+    const id = number;
+
+    const existing = sessions.get(id);
+
+    if (existing?.starting) {
+        return existing.sock || null;
+    }
+
+    if (existing?.sock && existing.connected) {
+        return existing.sock;
+    }
+
+    const session = {
+        id,
+        phoneNumber: number,
+        sock: null,
+        starting: true,
+        connected: false,
+        pairingRequested: false,
+        reconnectTimer: null,
+        services: null,
+        stopped: false
+    };
+
+    sessions.set(id, session);
 
     try {
-        console.log('👑 Starting KING DEMONS MD...');
+        const sessionPath = path.join(SESSION_PATH, id);
+
+        await fs.promises.mkdir(sessionPath, {
+            recursive: true
+        });
 
         const { state, saveCreds } =
-            await useMultiFileAuthState(SESSION_PATH);
+            await useMultiFileAuthState(sessionPath);
 
         const { version } =
             await fetchLatestBaileysVersion();
@@ -188,15 +153,10 @@ async function startConnection() {
             generateHighQualityLinkPreview: false
         });
 
-        socket = sock;
-
-        connectServices(sock);
+        session.sock = sock;
+        session.services = createServices(sock);
 
         sock.ev.on('creds.update', saveCreds);
-
-        // ==================================
-        // CONNECTION UPDATE
-        // ==================================
 
         sock.ev.on('connection.update', async (update) => {
             const {
@@ -205,30 +165,18 @@ async function startConnection() {
             } = update;
 
             if (connection === 'connecting') {
-                console.log('🔄 Connecting to WhatsApp...');
+                console.log(`[${id}] Connecting...`);
             }
 
-            // CONNECTION OPEN
             if (connection === 'open') {
-                console.log('✅ KING DEMONS MD CONNECTED!');
-                console.log(`👑 Bot: ${config.BOT_NAME}`);
+                session.connected = true;
+                session.starting = false;
+                session.pairingRequested = false;
 
-                pairingRequested = false;
+                console.log(`[${id}] WhatsApp connected!`);
 
-                try {
-                    panelAccessService.beginConnectionSession();
-                    console.log('[PANEL] Session started.');
-                } catch (error) {
-                    console.error(
-                        '[PANEL SESSION ERROR]',
-                        error.message
-                    );
-                }
+                await sendActivationMessage(sock, number);
 
-                // Send activation message once per process.
-                await sendActivationMessage(sock);
-
-                // ALWAYS ONLINE
                 try {
                     const settings = settingsStore.readSettings();
                     const automation = settings.automation || {};
@@ -238,22 +186,15 @@ async function startConnection() {
                     }
                 } catch (error) {
                     console.error(
-                        '[ALWAYS ONLINE ERROR]',
+                        `[${id}] PRESENCE ERROR:`,
                         error.message
                     );
                 }
             }
 
-            // CONNECTION CLOSED
             if (connection === 'close') {
-                try {
-                    panelAccessService.invalidateConnectionSession();
-                } catch (error) {
-                    console.error(
-                        '[PANEL INVALIDATION ERROR]',
-                        error.message
-                    );
-                }
+                session.connected = false;
+                session.starting = false;
 
                 const statusCode =
                     lastDisconnect?.error?.output?.statusCode;
@@ -261,88 +202,84 @@ async function startConnection() {
                 const shouldReconnect =
                     statusCode !== DisconnectReason.loggedOut;
 
-                console.log('⚠️ WhatsApp connection closed.');
+                console.log(`[${id}] Connection closed.`);
 
-                if (socket === sock) {
-                    socket = null;
-                }
+                if (session.stopped) return;
 
                 if (shouldReconnect) {
-                    console.log('🔄 Reconnecting in 5 seconds...');
-
-                    if (reconnectTimer) {
-                        clearTimeout(reconnectTimer);
+                    if (session.reconnectTimer) {
+                        clearTimeout(session.reconnectTimer);
                     }
 
-                    reconnectTimer = setTimeout(() => {
-                        reconnectTimer = null;
-                        startConnection();
+                    session.reconnectTimer = setTimeout(() => {
+                        session.reconnectTimer = null;
+
+                        startConnection(id, number).catch(error => {
+                            console.error(
+                                `[${id}] RECONNECT ERROR:`,
+                                error.message
+                            );
+                        });
                     }, 5000);
                 } else {
-                    console.log(
-                        '❌ Session logged out. New authentication required.'
-                    );
+                    sessions.delete(id);
+                    console.log(`[${id}] Session logged out.`);
                 }
             }
 
-            // PAIRING CODE
-            // Use state.creds, not sock.authState.creds.
             if (
                 connection !== 'open' &&
                 state.creds.registered !== true &&
-                config.OWNER_NUMBER &&
-                !pairingRequested
+                !session.pairingRequested
             ) {
-                pairingRequested = true;
+                session.pairingRequested = true;
 
                 try {
-                    const phoneNumber =
-                        String(config.OWNER_NUMBER).replace(/\D/g, '');
-
-                    const code = await sock.requestPairingCode(
-                        phoneNumber
-                    );
+                    const code = await sock.requestPairingCode(number);
 
                     console.log('================================');
-                    console.log('🔐 KING DEMONS PAIRING CODE');
+                    console.log(`PAIRING CODE - ${id}`);
                     console.log(code);
                     console.log('================================');
-                    console.log('Antre kòd sa a nan WhatsApp ou.');
+
+                    session.pairingCode = code;
+                    session.pairingExpiresAt = Date.now() + 20000;
+
+                    setTimeout(() => {
+                        if (
+                            session.pairingCode === code &&
+                            Date.now() >= session.pairingExpiresAt
+                        ) {
+                            session.pairingCode = null;
+                            console.log(`[${id}] Pairing display expired.`);
+                        }
+                    }, 20000);
+
                 } catch (error) {
-                    pairingRequested = false;
+                    session.pairingRequested = false;
 
                     console.error(
-                        '[PAIRING CODE ERROR]',
+                        `[${id}] PAIRING ERROR:`,
                         error.message
                     );
                 }
             }
         });
 
-        // ==================================
-        // INCOMING MESSAGES
-        // ==================================
-
         sock.ev.on('messages.upsert', async ({ messages, type }) => {
             if (type !== 'notify') return;
+
+            const services = session.services;
 
             for (const message of messages) {
                 try {
                     if (!message?.key) continue;
 
-                    // WHATSAPP STATUS
-                    if (
-                        message.key.remoteJid === 'status@broadcast'
-                    ) {
+                    if (message.key.remoteJid === 'status@broadcast') {
                         const settings = settingsStore.readSettings();
                         const automation = settings.automation || {};
 
-                        await statusHandler.handleStatus(
-                            sock,
-                            message
-                        );
-
-                        // Save received status media.
+                        await statusHandler.handleStatus(sock, message);
                         await statusService.captureStatus(message);
 
                         if (automation.statusSeen === true) {
@@ -351,35 +288,34 @@ async function startConnection() {
                             ]).catch(() => {});
                         }
 
-                        aiReactionService.actualiserParametres();
+                        services.aiReactionService.actualiserParametres();
 
                         if (
                             automation.statusReact === true ||
                             settings.autoReaction?.enabled === true
                         ) {
-                            await aiReactionService.reagirAuStatut(
+                            await services.aiReactionService.reagirAuStatut(
                                 message
                             );
                         }
 
-                        await statusReplyService.replyToStatus(
+                        await services.statusReplyService.replyToStatus(
                             message
                         );
 
                         continue;
                     }
 
-                    // Ignore bot's own messages.
                     if (message.key.fromMe) continue;
 
-                    // Protection
-                    await protectionService.processMessage(message);
+                    await services.protectionService.processMessage(
+                        message
+                    );
 
-                    // Automation + command handler
-                    await automationService.processMessage(
+                    await services.automationService.processMessage(
                         message,
                         async () => {
-                            await autoReactionService.processMessage(
+                            await services.autoReactionService.processMessage(
                                 message
                             );
 
@@ -389,16 +325,12 @@ async function startConnection() {
 
                 } catch (error) {
                     console.error(
-                        '[MESSAGE EVENT ERROR]',
+                        `[${id}] MESSAGE ERROR:`,
                         error
                     );
                 }
             }
         });
-
-        // ==================================
-        // ANTI-CALL
-        // ==================================
 
         sock.ev.on('call', async (calls) => {
             try {
@@ -413,11 +345,7 @@ async function startConnection() {
                 }
 
                 for (const call of calls) {
-                    if (
-                        call?.id &&
-                        call?.from &&
-                        typeof sock.rejectCall === 'function'
-                    ) {
+                    if (call?.id && call?.from) {
                         await sock.rejectCall(
                             call.id,
                             call.from
@@ -425,68 +353,82 @@ async function startConnection() {
                     }
                 }
             } catch (error) {
-                console.error('[ANTI-CALL ERROR]', error);
+                console.error(`[${id}] ANTI-CALL ERROR:`, error);
             }
         });
 
+        session.starting = false;
         return sock;
 
     } catch (error) {
-        console.error('[CONNECTION START ERROR]', error);
+        session.starting = false;
 
-        if (socket) {
-            socket = null;
-        }
+        console.error(
+            `[${id}] CONNECTION START ERROR:`,
+            error
+        );
 
-        if (reconnectTimer) {
-            clearTimeout(reconnectTimer);
-        }
-
-        reconnectTimer = setTimeout(() => {
-            reconnectTimer = null;
-            startConnection();
-        }, 5000);
-
-        return null;
-
-    } finally {
-        starting = false;
-    }
-}
-
-// ==========================================
-// LOGOUT
-// ==========================================
-
-async function logoutConnection() {
-    if (!socket) {
-        throw new Error('WhatsApp pa konekte.');
-    }
-
-    const currentSocket = socket;
-
-    try {
-        panelAccessService.invalidateConnectionSession();
-
-        await currentSocket.logout();
-
-        if (socket === currentSocket) {
-            socket = null;
-        }
-
-        return true;
-    } catch (error) {
-        console.error('[LOGOUT ERROR]', error);
         throw error;
     }
 }
 
-// ==========================================
-// EXPORTS
-// ==========================================
+function getSocket(sessionId) {
+    const id = normalizeNumber(sessionId);
+    return sessions.get(id)?.sock || null;
+}
+
+function getPairingCode(sessionId) {
+    const id = normalizeNumber(sessionId);
+    const session = sessions.get(id);
+
+    if (!session) return null;
+
+    if (
+        !session.pairingCode ||
+        Date.now() >= session.pairingExpiresAt
+    ) {
+        return null;
+    }
+
+    return session.pairingCode;
+}
+
+async function logoutConnection(sessionId) {
+    const id = normalizeNumber(sessionId);
+    const session = sessions.get(id);
+
+    if (!session?.sock) {
+        throw new Error('Sesyon WhatsApp sa a pa konekte.');
+    }
+
+    session.stopped = true;
+
+    if (session.reconnectTimer) {
+        clearTimeout(session.reconnectTimer);
+    }
+
+    try {
+        await session.sock.logout();
+    } finally {
+        sessions.delete(id);
+    }
+
+    return true;
+}
+
+function getAllSessions() {
+    return Array.from(sessions.values()).map(session => ({
+        id: session.id,
+        phoneNumber: session.phoneNumber,
+        connected: session.connected,
+        pairingCode: getPairingCode(session.id)
+    }));
+}
 
 module.exports = {
     startConnection,
-    getSocket: () => socket,
+    getSocket,
+    getPairingCode,
+    getAllSessions,
     logoutConnection
 };
