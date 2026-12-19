@@ -109,11 +109,7 @@ Règles :
             return selectedEmoji || this.chooseRandomEmoji();
 
         } catch (error) {
-            console.error(
-                '[AUTO REACTION AI]',
-                error.message
-            );
-
+            console.error('[AUTO REACTION AI]', error.message);
             return this.chooseRandomEmoji();
         }
     }
@@ -133,7 +129,7 @@ Règles :
                         String(participant.id || '').split(':')[0];
 
                     const participantNumber =
-                        String(participantId).split('@')[0];
+                        participantId.split('@')[0];
 
                     return (
                         participantNumber === botNumber ||
@@ -161,21 +157,20 @@ Règles :
     }
 
     async reactToMessage(message) {
-        if (!this.socket || !message?.key) return false;
+        const sock = this.socket;
+
+        if (!sock || !message?.key) return false;
 
         const key = message.key;
         const jid = key.remoteJid;
 
         if (!jid || jid === 'status@broadcast') return false;
-        if (key.fromMe) return false;
-        if (!key.id) return false;
-
+        if (key.fromMe || !key.id) return false;
         if (!this.isEnabled()) return false;
 
         const settings = this.getSettings();
         const isGroup = jid.endsWith('@g.us');
 
-        // Nan gwoup, bot la dwe admin.
         if (isGroup) {
             const isAdmin = await this.isBotGroupAdmin(jid);
 
@@ -195,25 +190,22 @@ Règles :
 
         this.processedMessages.add(messageId);
 
-        // Evite Set la grandi san limit.
         if (this.processedMessages.size > 2000) {
             const first = this.processedMessages.values().next().value;
             this.processedMessages.delete(first);
         }
 
         try {
-            // Make sure the incoming message is marked as read first.
-            await this.socket.readMessages([key]).catch(() => {});
+            await sock.readMessages([key]).catch(() => {});
 
             const messageText = this.extractMessageContent(message);
-
             const mode = settings.autoReaction?.mode || 'ai';
 
             const emoji = mode === 'random'
                 ? this.chooseRandomEmoji()
                 : await this.chooseAIEmoji(messageText);
 
-            await this.socket.sendMessage(jid, {
+            await sock.sendMessage(jid, {
                 react: {
                     text: emoji,
                     key
@@ -221,7 +213,7 @@ Règles :
             });
 
             console.log(
-                `[AUTO REACTION] ${emoji} | ${isGroup ? 'GROUP' : 'PRIVATE'} | ${jid}`
+                `[AUTO REACTION] ${emoji} | ${isGroup ? 'GROUP' : 'PRIVATE'} | ${jid} | ${sock.user?.id || 'UNKNOWN'}`
             );
 
             return emoji;
@@ -239,6 +231,16 @@ Règles :
     async processMessage(message) {
         return this.reactToMessage(message);
     }
+
+    reset() {
+        this.socket = null;
+        this.processedMessages.clear();
+    }
 }
 
-module.exports = new AutoReactionService();
+// Chak sesyon ap kreye pwòp instance pa li.
+const defaultInstance = new AutoReactionService();
+
+module.exports = defaultInstance;
+module.exports.createInstance = () => new AutoReactionService();
+module.exports.AutoReactionService = AutoReactionService;
