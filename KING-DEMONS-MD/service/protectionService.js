@@ -617,3 +617,8 @@ class ProtectionService {
 }
 
 module.exports = new ProtectionService();
+const defaultInstance = new ProtectionService();
+
+module.exports = defaultInstance;
+module.exports.createInstance = () => new ProtectionService();
+module.exports.ProtectionService = ProtectionService;
