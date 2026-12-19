@@ -10,14 +10,16 @@
     "node": ">=20.0.0",
     "npm": ">=10.0.0"
   },
-  "scripts": {
-    "start": "concurrently --kill-others -n BOT,PANEL \"node index.js\" \"node panel/server.js\"",
-    "start:bot": "node index.js",
-    "start:panel": "node panel/server.js",
-    "dev": "nodemon index.js",
-    "dev:panel": "nodemon panel/server.js",
-    "install:all": "npm install"
-  },
+  
+"scripts": {
+  "start": "node index.js",
+  "start:bot": "node index.js",
+  "start:panel": "node panel/server.js",
+  "dev": "nodemon index.js",
+  "dev:panel": "nodemon panel/server.js",
+  "install:all": "npm install"
+},
+
   "dependencies": {
     "@hapi/boom": "^10.0.1",
     "@whiskeysockets/baileys": "^7.1.0",
