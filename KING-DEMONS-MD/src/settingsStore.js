@@ -8,8 +8,6 @@ const DATA_DIR = process.env.PANEL_DATA_DIR
     ? path.resolve(process.env.PANEL_DATA_DIR)
     : path.resolve(__dirname, '../panel/data');
 
-const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
-
 const DEFAULT_SETTINGS = {
     botName: 'KING DEMONS MD',
     location: 'Haïti',
@@ -58,37 +56,26 @@ const DEFAULT_SETTINGS = {
     }
 };
 
+function normalizeSessionId(sessionId = 'default') {
+    const id = String(sessionId).trim();
+
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+        throw new Error('Session ID pa valab.');
+    }
+
+    return id;
+}
+
+function getSettingsFile(sessionId = 'default') {
+    const id = normalizeSessionId(sessionId);
+
+    return path.join(DATA_DIR, 'sessions', id, 'settings.json');
+}
+
 function mergeSettings(saved = {}) {
-    const source = saved && typeof saved === 'object' && !Array.isArray(saved)
-        ? saved
-        : {};
-
-    const savedAutomation =
-        source.automation &&
-        typeof source.automation === 'object' &&
-        !Array.isArray(source.automation)
-            ? source.automation
-            : {};
-
-    const savedAntiDelete =
-        savedAutomation.antiDelete &&
-        typeof savedAutomation.antiDelete === 'object' &&
-        !Array.isArray(savedAutomation.antiDelete)
-            ? savedAutomation.antiDelete
-            : {};
-
-    const savedAntiBot =
-        savedAutomation.antiBot &&
-        typeof savedAutomation.antiBot === 'object' &&
-        !Array.isArray(savedAutomation.antiBot)
-            ? savedAutomation.antiBot
-            : {};
-
-    const savedAutoReaction =
-        source.autoReaction &&
-        typeof source.autoReaction === 'object' &&
-        !Array.isArray(source.autoReaction)
-            ? source.autoReaction
+    const source =
+        saved && typeof saved === 'object' && !Array.isArray(saved)
+            ? saved
             : {};
 
     return {
@@ -97,55 +84,74 @@ function mergeSettings(saved = {}) {
 
         autoReaction: {
             ...DEFAULT_SETTINGS.autoReaction,
-            ...savedAutoReaction
+            ...(source.autoReaction || {})
         },
 
         automation: {
             ...DEFAULT_SETTINGS.automation,
-            ...savedAutomation,
+            ...(source.automation || {}),
 
             antiDelete: {
                 ...DEFAULT_SETTINGS.automation.antiDelete,
-                ...savedAntiDelete
+                ...(source.automation?.antiDelete || {})
             },
 
             antiBot: {
                 ...DEFAULT_SETTINGS.automation.antiBot,
-                ...savedAntiBot
+                ...(source.automation?.antiBot || {})
             }
         }
     };
 }
 
-function ensureDataDirectory() {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function ensureDirectory(sessionId = 'default') {
+    const directory = path.dirname(
+        getSettingsFile(sessionId)
+    );
+
+    fs.mkdirSync(directory, {
+        recursive: true
+    });
+
+    return directory;
 }
 
-function readSettings() {
-    try {
-        ensureDataDirectory();
+function readSettings(sessionId = 'default') {
+    const file = getSettingsFile(sessionId);
 
-        if (!fs.existsSync(SETTINGS_FILE)) {
-            const initialSettings = mergeSettings();
-            writeSettings(initialSettings);
-            return initialSettings;
+    try {
+        ensureDirectory(sessionId);
+
+        if (!fs.existsSync(file)) {
+            return writeSettings(
+                DEFAULT_SETTINGS,
+                sessionId
+            );
         }
 
-        const raw = fs.readFileSync(SETTINGS_FILE, 'utf8');
-        const saved = JSON.parse(raw);
+        const saved = JSON.parse(
+            fs.readFileSync(file, 'utf8')
+        );
 
         return mergeSettings(saved);
+
     } catch (error) {
-        console.error('[SETTINGS] Read error:', error.message);
+        console.error(
+            `[SETTINGS] Read error (${sessionId}):`,
+            error.message
+        );
+
         return mergeSettings();
     }
 }
 
-function writeSettings(value) {
-    ensureDataDirectory();
+function writeSettings(value, sessionId = 'default') {
+    const file = getSettingsFile(sessionId);
+
+    ensureDirectory(sessionId);
 
     const merged = mergeSettings(value);
-    const temporaryFile = `${SETTINGS_FILE}.tmp`;
+    const temporaryFile = `${file}.tmp`;
 
     fs.writeFileSync(
         temporaryFile,
@@ -153,14 +159,38 @@ function writeSettings(value) {
         'utf8'
     );
 
-    fs.renameSync(temporaryFile, SETTINGS_FILE);
+    fs.renameSync(temporaryFile, file);
 
     return merged;
+}
+
+function updateSettings(updates, sessionId = 'default') {
+    const current = readSettings(sessionId);
+
+    return writeSettings(
+        {
+            ...current,
+            ...updates
+        },
+        sessionId
+    );
+}
+
+function deleteSettings(sessionId = 'default') {
+    const file = getSettingsFile(sessionId);
+
+    if (fs.existsSync(file)) {
+        fs.unlinkSync(file);
+    }
+
+    return true;
 }
 
 module.exports = {
     DEFAULT_SETTINGS,
     readSettings,
     writeSettings,
-    SETTINGS_FILE
+    updateSettings,
+    deleteSettings,
+    getSettingsFile
 };
