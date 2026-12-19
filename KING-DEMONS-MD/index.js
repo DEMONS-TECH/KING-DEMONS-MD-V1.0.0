@@ -1,30 +1,47 @@
+
 'use strict';
 
-const config = require('./src/config');
+require('dotenv').config();
+
+const fs = require('fs');
+const path = require('path');
 
 async function startBot() {
-    console.log('====================================');
-    console.log(`👑 ${config.BOT_NAME}`);
-    console.log(`🚀 VERSION: ${config.VERSION}`);
-    console.log(`⚙️ DEVELOPER: ${config.OWNER_NAME}`);
-    console.log('====================================');
-
     try {
-        const { startConnection } = require('./src/connection');
+        const config = require('./src/config');
 
-        await startConnection();
+        const sessionPath = path.resolve(
+            process.env.SESSION_PATH ||
+            config.SESSION_PATH ||
+            '/app/sessions'
+        );
+
+        await fs.promises.mkdir(sessionPath, {
+            recursive: true
+        });
+
+        console.log('====================================');
+        console.log('👑 KING DEMONS MD V1.0.0');
+        console.log('🚀 DEMONS-TECH');
+        console.log('====================================');
+        console.log('[SYSTEM] Session storage ready.');
+        console.log(`[SYSTEM] Storage: ${sessionPath}`);
+        console.log('[SYSTEM] Starting control panel...');
+
+        require('./panel/server');
+
     } catch (error) {
-        console.error('❌ BOT START ERROR:', error);
+        console.error('[BOT START ERROR]', error);
         process.exit(1);
     }
 }
 
-process.on('unhandledRejection', (error) => {
-    console.error('❌ UNHANDLED REJECTION:', error);
+process.on('unhandledRejection', error => {
+    console.error('[UNHANDLED REJECTION]', error);
 });
 
-process.on('uncaughtException', (error) => {
-    console.error('❌ UNCAUGHT EXCEPTION:', error);
+process.on('uncaughtException', error => {
+    console.error('[UNCAUGHT EXCEPTION]', error);
     process.exit(1);
 });
 
