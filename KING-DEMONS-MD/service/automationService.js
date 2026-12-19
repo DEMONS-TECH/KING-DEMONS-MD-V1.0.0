@@ -4,16 +4,29 @@
 const settingsStore = require('../src/settingsStore');
 
 class AutomationService {
-    constructor() {
+    constructor(sessionId = 'default') {
         this.socket = null;
+        this.sessionId = sessionId;
+
+        this.settings = settingsStore.createSessionStore(
+            sessionId
+        );
     }
 
     setSocket(socket) {
         this.socket = socket;
     }
 
+    setSessionId(sessionId) {
+        this.sessionId = sessionId;
+
+        this.settings = settingsStore.createSessionStore(
+            sessionId
+        );
+    }
+
     getSettings() {
-        const settings = settingsStore.readSettings();
+        const settings = this.settings.readSettings();
         return settings.automation || {};
     }
 
@@ -48,9 +61,15 @@ class AutomationService {
         if (settings.autoRead === true) {
             try {
                 await sock.readMessages([message.key]);
-                console.log('[AUTO READ] Message marked as read.');
+
+                console.log(
+                    `[${this.sessionId}] AUTO READ: Message marked as read.`
+                );
             } catch (error) {
-                console.error('[AUTO READ]', error.message);
+                console.error(
+                    '[AUTO READ]',
+                    error.message
+                );
             }
         }
 
@@ -68,7 +87,7 @@ class AutomationService {
                 );
 
                 console.log(
-                    `[AUTOMATION] ${session.presence.toUpperCase()} | ${jid}`
+                    `[${this.sessionId}] AUTOMATION: ${session.presence.toUpperCase()} | ${jid}`
                 );
             } catch (error) {
                 console.error(
@@ -123,5 +142,8 @@ class AutomationService {
 const defaultInstance = new AutomationService();
 
 module.exports = defaultInstance;
-module.exports.createInstance = () => new AutomationService();
+
+module.exports.createInstance = (sessionId) =>
+    new AutomationService(sessionId);
+
 module.exports.AutomationService = AutomationService;
