@@ -5,8 +5,10 @@ const settingsStore = require('../src/settingsStore');
 const config = require('../config');
 
 class ProtectionService {
-    constructor() {
+    constructor(sessionId = 'default') {
         this.socket = null;
+        this.sessionId = sessionId;
+        this.settings = settingsStore.createSessionStore(sessionId);
 
         // Cache pou evite verifye menm gwoup la twòp fwa.
         this.groupCache = new Map();
@@ -31,7 +33,12 @@ class ProtectionService {
     }
 
     getSettings() {
-        return settingsStore.readSettings() || {};
+        return this.settings.readSettings() || {};
+    }
+
+    setSessionId(sessionId) {
+        this.sessionId = sessionId;
+        this.settings = settingsStore.createSessionStore(sessionId);
     }
 
     getAutomationSettings() {
@@ -220,7 +227,6 @@ class ProtectionService {
             return { score, reasons };
         }
 
-        // 1. Repons ki sanble ak repons otomatik.
         const automaticPatterns = [
             /merci.{0,20}(?:message|contact|patience)/i,
             /nous avons bien reçu/i,
@@ -238,7 +244,6 @@ class ProtectionService {
             reasons.push('Réponse ressemblant à une réponse automatique');
         }
 
-        // 2. Siyati, footer oswa idantite bot.
         const botSignatures = [
             /powered by.{1,60}/i,
             /created by.{1,60}/i,
@@ -258,7 +263,6 @@ class ProtectionService {
             reasons.push('Signature ou footer de bot');
         }
 
-        // 3. Kòmand otomatik.
         const commandPattern =
             /(?:^|\s)[.!/#](?:menu|ping|play|song|video|sticker|alive|help|owner|info|bot)(?:\s|$)/i;
 
@@ -267,13 +271,11 @@ class ProtectionService {
             reasons.push('Commande automatisée détectée');
         }
 
-        // 4. Menm mesaj repete.
         if (activity.repeated >= 2) {
             score += 2;
             reasons.push('Messages identiques répétés');
         }
 
-        // 5. Repons ki gen entèval twò regilye.
         const intervals = activity.intervals;
 
         if (intervals.length >= 4) {
@@ -299,7 +301,6 @@ class ProtectionService {
             }
         }
 
-        // Yon kont ki voye anpil mesaj nan yon ti tan.
         if (activity.messageCount >= 12) {
             score += 1;
             reasons.push('Fréquence élevée de messages');
@@ -475,7 +476,6 @@ class ProtectionService {
 
         const detection = this.analyzeBot(message, activity);
 
-        // Nòt minimòm pou evite fo deteksyon.
         const threshold = Math.max(
             3,
             Number(antiBot.threshold) || 4
@@ -582,21 +582,18 @@ class ProtectionService {
             text
         );
 
-        // ANTI LINK
         if (antiLinkEnabled) {
             const result = await this.handleAntiLink(message, roles);
 
             if (result) return true;
         }
 
-        // ANTI SPAM
         if (antiSpamEnabled) {
             const result = await this.handleAntiSpam(message, roles);
 
             if (result) return true;
         }
 
-        // ANTI BOT
         if (antiBotEnabled) {
             return this.handleAntiBot(
                 message,
@@ -616,9 +613,9 @@ class ProtectionService {
     }
 }
 
-module.exports = new ProtectionService();
 const defaultInstance = new ProtectionService();
 
 module.exports = defaultInstance;
-module.exports.createInstance = () => new ProtectionService();
+module.exports.createInstance = (sessionId) =>
+    new ProtectionService(sessionId);
 module.exports.ProtectionService = ProtectionService;
