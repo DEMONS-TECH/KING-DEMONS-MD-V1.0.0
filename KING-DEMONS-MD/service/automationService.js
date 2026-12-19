@@ -14,7 +14,6 @@ class AutomationService {
 
     getSettings() {
         const settings = settingsStore.readSettings();
-
         return settings.automation || {};
     }
 
@@ -29,7 +28,9 @@ class AutomationService {
     }
 
     async startForMessage(message) {
-        if (!this.socket || !message?.key) return null;
+        const sock = this.socket;
+
+        if (!sock || !message?.key) return null;
 
         const jid = message.key.remoteJid;
 
@@ -40,23 +41,19 @@ class AutomationService {
 
         const session = {
             jid,
-            presence: null
+            presence: null,
+            socket: sock
         };
 
-        // AUTO READ
         if (settings.autoRead === true) {
             try {
-                await this.socket.readMessages([message.key]);
-
+                await sock.readMessages([message.key]);
                 console.log('[AUTO READ] Message marked as read.');
             } catch (error) {
                 console.error('[AUTO READ]', error.message);
             }
         }
 
-        // AUTO TYPING / AUTO RECORDING
-        // WhatsApp does not display both presence states simultaneously.
-        // Recording takes priority when both options are enabled.
         if (settings.fakeRecording === true) {
             session.presence = 'recording';
         } else if (settings.fakeTyping === true) {
@@ -65,7 +62,7 @@ class AutomationService {
 
         if (session.presence) {
             try {
-                await this.socket.sendPresenceUpdate(
+                await sock.sendPresenceUpdate(
                     session.presence,
                     jid
                 );
@@ -85,12 +82,12 @@ class AutomationService {
     }
 
     async finishForMessage(session) {
-        if (!session || !this.socket || !session.presence) {
+        if (!session?.socket || !session.presence) {
             return false;
         }
 
         try {
-            await this.socket.sendPresenceUpdate(
+            await session.socket.sendPresenceUpdate(
                 'paused',
                 session.jid
             );
@@ -117,6 +114,14 @@ class AutomationService {
             await this.finishForMessage(session);
         }
     }
+
+    reset() {
+        this.socket = null;
+    }
 }
 
-module.exports = new AutomationService();
+const defaultInstance = new AutomationService();
+
+module.exports = defaultInstance;
+module.exports.createInstance = () => new AutomationService();
+module.exports.AutomationService = AutomationService;
