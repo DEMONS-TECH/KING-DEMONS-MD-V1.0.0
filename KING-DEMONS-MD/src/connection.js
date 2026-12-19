@@ -3,14 +3,12 @@
 
 const {
     default: makeWASocket,
-    useMultiFileAuthState,
     DisconnectReason,
     fetchLatestBaileysVersion
 } = require('@whiskeysockets/baileys');
 
-const fs = require('fs');
-const path = require('path');
 const config = require('../config');
+const sessionManager = require('./sessionManager');
 const settingsStore = require('./settingsStore');
 const messageHandler = require('./messageHandler');
 
@@ -24,11 +22,8 @@ const StatusReplyService = require('../service/statusReplyService');
 
 const statusHandler = require('./statusHadler');
 const statusService = require('../service/statusService');
-const panelAccessService = require('../service/panelAccessService');
 
-const sessionManager = require('./sessionManager');
 const sessions = new Map();
-const SESSION_PATH = path.resolve(config.SESSION_PATH);
 
 function normalizeNumber(number) {
     return String(number || '').replace(/\D/g, '');
@@ -36,13 +31,13 @@ function normalizeNumber(number) {
 
 function createServices(sock) {
     const autoReactionService =
-        new AutoReactionService.constructor();
+        AutoReactionService.createInstance();
 
     const automationService =
-        new AutomationService.constructor();
+        AutomationService.createInstance();
 
     const protectionService =
-        new ProtectionService.constructor();
+        ProtectionService.createInstance();
 
     const aiReactionService =
         new AIReactionService({ aiService });
@@ -66,9 +61,9 @@ function createServices(sock) {
 }
 
 async function sendActivationMessage(sock, phoneNumber) {
-    const ownerNumber = normalizeNumber(phoneNumber);
+    const number = normalizeNumber(phoneNumber);
 
-    if (!ownerNumber) return false;
+    if (!number) return false;
 
     const text =
 `╭━━━━━━━━━━━━━━━━━━━━╮
@@ -87,7 +82,7 @@ Use the command:
 
     try {
         await sock.sendMessage(
-            `${ownerNumber}@s.whatsapp.net`,
+            `${number}@s.whatsapp.net`,
             { text }
         );
 
@@ -105,7 +100,11 @@ async function startConnection(sessionId, phoneNumber) {
         throw new Error('Nimewo WhatsApp la pa valab.');
     }
 
-    const id = number;
+    const id = normalizeNumber(sessionId || number);
+
+    if (!id) {
+        throw new Error('ID sesyon an pa valab.');
+    }
 
     const existing = sessions.get(id);
 
@@ -117,6 +116,10 @@ async function startConnection(sessionId, phoneNumber) {
         return existing.sock;
     }
 
+    if (existing?.reconnectTimer) {
+        clearTimeout(existing.reconnectTimer);
+    }
+
     const session = {
         id,
         phoneNumber: number,
@@ -124,6 +127,8 @@ async function startConnection(sessionId, phoneNumber) {
         starting: true,
         connected: false,
         pairingRequested: false,
+        pairingCode: null,
+        pairingExpiresAt: 0,
         reconnectTimer: null,
         services: null,
         stopped: false
@@ -132,14 +137,10 @@ async function startConnection(sessionId, phoneNumber) {
     sessions.set(id, session);
 
     try {
-        const sessionPath = path.join(SESSION_PATH, id);
+        const storedSession =
+            await sessionManager.loadSession(id);
 
-        await fs.promises.mkdir(sessionPath, {
-            recursive: true
-        });
-
-        const { state, saveCreds } =
-            await useMultiFileAuthState(sessionPath);
+        const { state, saveCreds } = storedSession;
 
         const { version } =
             await fetchLatestBaileysVersion();
@@ -173,6 +174,7 @@ async function startConnection(sessionId, phoneNumber) {
                 session.connected = true;
                 session.starting = false;
                 session.pairingRequested = false;
+                session.pairingCode = null;
 
                 console.log(`[${id}] WhatsApp connected!`);
 
@@ -224,6 +226,8 @@ async function startConnection(sessionId, phoneNumber) {
                     }, 5000);
                 } else {
                     sessions.delete(id);
+                    sessionManager.removeSession(id);
+
                     console.log(`[${id}] Session logged out.`);
                 }
             }
@@ -236,7 +240,8 @@ async function startConnection(sessionId, phoneNumber) {
                 session.pairingRequested = true;
 
                 try {
-                    const code = await sock.requestPairingCode(number);
+                    const code =
+                        await sock.requestPairingCode(number);
 
                     console.log('================================');
                     console.log(`PAIRING CODE - ${id}`);
@@ -244,7 +249,8 @@ async function startConnection(sessionId, phoneNumber) {
                     console.log('================================');
 
                     session.pairingCode = code;
-                    session.pairingExpiresAt = Date.now() + 20000;
+                    session.pairingExpiresAt =
+                        Date.now() + 20000;
 
                     setTimeout(() => {
                         if (
@@ -252,7 +258,10 @@ async function startConnection(sessionId, phoneNumber) {
                             Date.now() >= session.pairingExpiresAt
                         ) {
                             session.pairingCode = null;
-                            console.log(`[${id}] Pairing display expired.`);
+
+                            console.log(
+                                `[${id}] Pairing display expired.`
+                            );
                         }
                     }, 20000);
 
@@ -373,6 +382,39 @@ async function startConnection(sessionId, phoneNumber) {
     }
 }
 
+async function restoreSessions() {
+    console.log('[SESSION] Restoring saved WhatsApp sessions...');
+
+    await sessionManager.initialize();
+
+    const sessionIds =
+        await sessionManager.loadAllSessions();
+
+    let restored = 0;
+
+    for (const id of sessionIds) {
+        try {
+            await startConnection(id, id);
+            restored++;
+
+            console.log(`[SESSION] Restore started: ${id}`);
+
+            await new Promise(resolve => setTimeout(resolve, 1000));
+        } catch (error) {
+            console.error(
+                `[SESSION] Restore failed: ${id}`,
+                error.message
+            );
+        }
+    }
+
+    console.log(
+        `[SESSION] ${restored} saved session(s) restored.`
+    );
+
+    return restored;
+}
+
 function getSocket(sessionId) {
     const id = normalizeNumber(sessionId);
     return sessions.get(id)?.sock || null;
@@ -412,6 +454,7 @@ async function logoutConnection(sessionId) {
         await session.sock.logout();
     } finally {
         sessions.delete(id);
+        sessionManager.removeSession(id);
     }
 
     return true;
@@ -428,6 +471,7 @@ function getAllSessions() {
 
 module.exports = {
     startConnection,
+    restoreSessions,
     getSocket,
     getPairingCode,
     getAllSessions,
