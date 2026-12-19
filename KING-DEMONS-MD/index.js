@@ -13,7 +13,6 @@ async function startBot() {
         const { startConnection } = require('./src/connection');
 
         await startConnection();
-
     } catch (error) {
         console.error('❌ BOT START ERROR:', error);
         process.exit(1);
