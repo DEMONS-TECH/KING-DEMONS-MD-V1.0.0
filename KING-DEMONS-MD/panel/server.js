@@ -61,6 +61,10 @@ const LEGACY_SETTINGS_FILE = path.join(
 
 // SECURITY CONFIGURATION
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
+const OWNER_NUMBER = String(
+    process.env.OWNER_NUMBER || ""
+).replace(/\D/g, "");
+
 const SESSION_SECRET = process.env.PANEL_SESSION_SECRET;
 
 const IS_PRODUCTION =
@@ -295,31 +299,71 @@ app.post("/api/login", async (req, res) => {
         });
     }
 
-    const password = req.body?.password;
+    const ownerNumber = String(
+    req.body?.ownerNumber || ""
+).replace(/\D/g, "");
 
-    if (
-        typeof password !== "string" ||
-        password.length === 0 ||
-        password.length > 200
-    ) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid password."
-        });
+const password = req.body?.password;
+
+if (
+    !OWNER_NUMBER ||
+    !PANEL_PASSWORD ||
+    !SESSION_SECRET
+) {
+    return res.status(503).json({
+        success: false,
+        message: "Owner security is not configured."
+    });
+}
+
+if (
+    !ownerNumber ||
+    ownerNumber.length < 8 ||
+    ownerNumber.length > 15 ||
+    typeof password !== "string" ||
+    password.length === 0 ||
+    password.length > 200
+) {
+    return res.status(400).json({
+        success: false,
+        message: "OWNER Number and Panel Password are required."
+    });
+}
+
+const numberIsValid =
+    ownerNumber.length === OWNER_NUMBER.length &&
+    crypto.timingSafeEqual(
+        Buffer.from(ownerNumber),
+        Buffer.from(OWNER_NUMBER)
+    );
+
+const passwordIsValid = verifyPassword(
+    password,
+    PANEL_PASSWORD
+);
+
+if (!numberIsValid || !passwordIsValid) {
+    const current = attempts || {
+        count: 0,
+        blockedUntil: 0
+    };
+
+    current.count += 1;
+
+    if (current.count >= MAX_ATTEMPTS) {
+        current.count = 0;
+        current.blockedUntil = now + LOCK_TIME;
     }
 
-    if (!verifyPassword(password, PANEL_PASSWORD)) {
-        const current = attempts || {
-            count: 0,
-            blockedUntil: 0
-        };
+    loginAttempts.set(key, current);
 
-        current.count += 1;
+    return res.status(401).json({
+        success: false,
+        message: "Incorrect OWNER Number or Panel Password."
+    });
+}
 
-        if (current.count >= MAX_ATTEMPTS) {
-            current.count = 0;
-            current.blockedUntil = now + LOCK_TIME;
-        }
+loginAttempts.delete(key);
 
         loginAttempts.set(key, current);
 
@@ -529,8 +573,24 @@ app.post("/api/logout", requireAdmin, (req, res) => {
     });
 });
 
-// DASHBOARD - ADMIN ONLY
-app.get("/", requireAdmin, (req, res) => {
+// PUBLIC CONNECTION LANDING PAGE
+app.get("/", (req, res) => {
+    if (req.session?.isAdmin === true) {
+        return res.redirect("/control");
+    }
+
+    res.sendFile(
+        path.join(PUBLIC_DIR, "landing.html")
+    );
+});
+
+// USER CONNECTION PAGE
+app.get("/connection", (req, res) => {
+    res.redirect("/");
+});
+
+// OWNER PANEL CONTROL - ADMIN ONLY
+app.get("/control", requireAdmin, (req, res) => {
     res.sendFile(
         path.join(PUBLIC_DIR, "index.html")
     );
