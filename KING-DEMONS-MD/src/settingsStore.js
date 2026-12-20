@@ -16,8 +16,8 @@ const DEFAULT_SETTINGS = {
     prefix: '.',
     botFooter: 'DEMONS-TECH',
     language: 'ht',
-    ownerName: 'DEMONS-TECH',
-    ownerNumber: '',
+    ownerName: 'true',
+    ownerNumber: 'true',
     mode: 'public',
 
     autoReaction: {
