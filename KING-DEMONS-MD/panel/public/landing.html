@@ -1,0 +1,467 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KING DEMONS PANEL CONNECT</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    min-height: 100vh;
+    background: #080808;
+    color: white;
+    font-family: Arial, sans-serif;
+    overflow-x: hidden;
+}
+
+.background-video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+}
+
+.background-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.83);
+    z-index: -1;
+}
+
+.page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 18px;
+}
+
+.topbar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+}
+
+.logo {
+    width: 75px;
+    height: 75px;
+    object-fit: contain;
+    grid-column: 2;
+}
+
+.admin-link {
+    grid-column: 3;
+    justify-self: end;
+    text-decoration: none;
+    color: white;
+    background: rgba(229,9,20,.15);
+    border: 1px solid rgba(229,9,20,.5);
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.admin-link span {
+    font-size: 17px;
+}
+
+.content {
+    width: 100%;
+    max-width: 520px;
+    margin: 35px auto;
+    flex: 1;
+}
+
+h1 {
+    text-align: center;
+    color: #fff;
+    font-size: clamp(23px, 5vw, 32px);
+    margin: 12px 0 35px;
+    letter-spacing: 1px;
+}
+
+.card {
+    background: rgba(12,12,12,.94);
+    border: 1px solid rgba(229,9,20,.4);
+    border-radius: 17px;
+    padding: 25px 20px;
+    box-shadow: 0 0 30px rgba(229,9,20,.12);
+}
+
+.card h2 {
+    font-size: 21px;
+    margin-bottom: 15px;
+}
+
+.description {
+    color: #aaa;
+    line-height: 1.6;
+    font-size: 14px;
+    margin-bottom: 22px;
+}
+
+.language-button {
+    width: 100%;
+    padding: 15px;
+    margin: 7px 0;
+    border: 1px solid #333;
+    border-radius: 10px;
+    background: #191919;
+    color: white;
+    text-align: left;
+    font-size: 15px;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.language-button:hover {
+    border-color: #e50914;
+    background: rgba(229,9,20,.15);
+}
+
+.notice {
+    color: #999;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 18px;
+}
+
+.form-group {
+    margin-bottom: 17px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 14px;
+    color: white;
+    background: #191919;
+    border: 1px solid #333;
+    border-radius: 9px;
+    outline: none;
+}
+
+.form-group input:focus {
+    border-color: #e50914;
+}
+
+.primary-button {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 9px;
+    color: white;
+    background: #e50914;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.primary-button:disabled {
+    opacity: .6;
+}
+
+#connectionScreen {
+    display: none;
+}
+
+#pairingMessage,
+#connectionStatus {
+    margin-top: 15px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#pairingResult {
+    margin-top: 20px;
+    text-align: center;
+}
+
+#pairingCode {
+    color: #ff2633;
+    font-size: 30px;
+    letter-spacing: 5px;
+    margin: 12px 0;
+}
+
+#copyPairingCodeBtn {
+    margin-top: 10px;
+}
+
+.footer {
+    text-align: center;
+    color: #888;
+    font-size: 11px;
+    padding: 20px 5px 8px;
+}
+
+@media(max-width: 480px) {
+    .page {
+        padding: 13px;
+    }
+
+    .logo {
+        width: 65px;
+        height: 65px;
+    }
+
+    .content {
+        margin-top: 25px;
+    }
+
+    .card {
+        padding: 22px 16px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<video class="background-video" autoplay muted loop playsinline>
+    <source src="/media/panel-background.mp4" type="video/mp4">
+</video>
+
+<div class="background-overlay"></div>
+
+<div class="page">
+
+    <header class="topbar">
+
+        <img
+            src="/assets/logo.png"
+            alt="KING DEMONS MD"
+            class="logo"
+        >
+
+        <a href="/login" class="admin-link">
+            <span>👤</span>
+            <small>ADMIN</small>
+        </a>
+
+    </header>
+
+    <main class="content">
+
+        <h1>KING DEMONS PANEL CONNECT</h1>
+
+        <section class="card" id="languageScreen">
+
+            <h2 id="languageTitle">🌐 Choose Your Language</h2>
+
+            <p class="description" id="languageDescription">
+                Please select the language you're most comfortable
+                with to continue using the panel.
+            </p>
+
+            <button class="language-button" data-language="en">
+                🇬🇧 English
+            </button>
+
+            <button class="language-button" data-language="fr">
+                🇫🇷 Français
+            </button>
+
+            <button class="language-button" data-language="es">
+                🇪🇸 Español
+            </button>
+
+            <button class="language-button" data-language="zh">
+                🇨🇳 中文
+            </button>
+
+            <p class="notice" id="languageNotice">
+                You must select a language before accessing the panel.
+                Once you've made your selection, this menu will
+                automatically disappear, and the entire panel will
+                be displayed in your chosen language.
+            </p>
+
+        </section>
+
+        <section class="card" id="connectionScreen">
+
+            <h2 id="connectionTitle">WhatsApp Panel Connection</h2>
+
+            <p class="description" id="connectionDescription">
+                Enter your WhatsApp number to generate your pairing code.
+            </p>
+
+            <form id="pairingForm">
+
+                <div class="form-group">
+                    <label id="phoneLabel" for="phoneNumber">
+                        WhatsApp Phone Number
+                    </label>
+
+                    <input
+                        type="tel"
+                        id="phoneNumber"
+                        placeholder="509XXXXXXXX"
+                        minlength="8"
+                        maxlength="15"
+                        required
+                    >
+                </div>
+
+                <button
+                    type="submit"
+                    class="primary-button"
+                    id="pairButton"
+                >
+                    Generate Pairing Code
+                </button>
+
+            </form>
+
+            <p id="pairingMessage" aria-live="polite"></p>
+
+            <div id="pairingResult" hidden>
+                <h3 id="codeTitle">Your Pairing Code</h3>
+
+                <h2 id="pairingCode">--------</h2>
+
+                <button
+                    type="button"
+                    id="copyPairingCodeBtn"
+                    class="primary-button"
+                    hidden
+                >
+                    📋 Copy Code
+                </button>
+
+                <p id="pairingCountdown"></p>
+
+                <p id="codeInstructions">
+                    Enter this code in WhatsApp Linked Devices.
+                </p>
+            </div>
+
+            <p id="connectionStatus">
+                Status: Not connected
+            </p>
+
+        </section>
+
+    </main>
+
+    <footer class="footer" id="footer">
+        © 2026 KING DEMONS MD — Powered by DEMONS-TECH
+    </footer>
+
+</div>
+
+<script>
+const translations = {
+    en: {
+        title: "🌐 Choose Your Language",
+        description: "Please select the language you're most comfortable with to continue using the panel.",
+        notice: "You must select a language before accessing the panel. Once you've made your selection, this menu will automatically disappear, and the entire panel will be displayed in your chosen language.",
+        connection: "WhatsApp Panel Connection",
+        connectDescription: "Enter your WhatsApp number to generate your pairing code.",
+        phone: "WhatsApp Phone Number",
+        pair: "Generate Pairing Code",
+        code: "Your Pairing Code",
+        instructions: "Enter this code in WhatsApp Linked Devices.",
+        status: "Status: Not connected",
+        admin: "ADMIN"
+    },
+    fr: {
+        title: "🌐 Choisissez votre langue",
+        description: "Veuillez sélectionner la langue que vous préférez pour continuer à utiliser le panneau.",
+        notice: "Vous devez sélectionner une langue avant d'accéder au panneau. Après votre choix, ce menu disparaîtra automatiquement et tout le panneau sera affiché dans la langue choisie.",
+        connection: "Connexion du panneau WhatsApp",
+        connectDescription: "Entrez votre numéro WhatsApp pour générer votre code de connexion.",
+        phone: "Numéro de téléphone WhatsApp",
+        pair: "Générer le code de connexion",
+        code: "Votre code de connexion",
+        instructions: "Entrez ce code dans Appareils connectés WhatsApp.",
+        status: "Statut : Non connecté",
+        admin: "ADMIN"
+    },
+    es: {
+        title: "🌐 Elige tu idioma",
+        description: "Selecciona el idioma que prefieras para continuar usando el panel.",
+        notice: "Debes seleccionar un idioma antes de acceder al panel. Después de elegirlo, este menú desaparecerá automáticamente y todo el panel se mostrará en el idioma seleccionado.",
+        connection: "Conexión del panel de WhatsApp",
+        connectDescription: "Introduce tu número de WhatsApp para generar tu código de conexión.",
+        phone: "Número de teléfono de WhatsApp",
+        pair: "Generar código de conexión",
+        code: "Tu código de conexión",
+        instructions: "Introduce este código en Dispositivos vinculados de WhatsApp.",
+        status: "Estado: No conectado",
+        admin: "ADMIN"
+    },
+    zh: {
+        title: "🌐 选择您的语言",
+        description: "请选择您最熟悉的语言以继续使用面板。",
+        notice: "您必须先选择语言才能访问面板。选择后，此菜单将自动消失，整个面板将显示为您选择的语言。",
+        connection: "WhatsApp 面板连接",
+        connectDescription: "输入您的 WhatsApp 号码以生成配对码。",
+        phone: "WhatsApp 电话号码",
+        pair: "生成配对码",
+        code: "您的配对码",
+        instructions: "请在 WhatsApp 已关联设备中输入此代码。",
+        status: "状态：未连接",
+        admin: "ADMIN"
+    }
+};
+
+function applyLanguage(language) {
+    const t = translations[language] || translations.en;
+
+    document.documentElement.lang = language;
+
+    document.getElementById("languageTitle").textContent = t.title;
+    document.getElementById("languageDescription").textContent = t.description;
+    document.getElementById("languageNotice").textContent = t.notice;
+    document.getElementById("connectionTitle").textContent = t.connection;
+    document.getElementById("connectionDescription").textContent = t.connectDescription;
+    document.getElementById("phoneLabel").textContent = t.phone;
+    document.getElementById("pairButton").textContent = t.pair;
+    document.getElementById("codeTitle").textContent = t.code;
+    document.getElementById("codeInstructions").textContent = t.instructions;
+    document.getElementById("connectionStatus").textContent = t.status;
+
+    localStorage.setItem("kingDemonsLanguage", language);
+
+    document.getElementById("languageScreen").style.display = "none";
+    document.getElementById("connectionScreen").style.display = "block";
+}
+
+document.querySelectorAll(".language-button").forEach(button => {
+    button.addEventListener("click", () => {
+        applyLanguage(button.dataset.language);
+    });
+});
+
+const savedLanguage = localStorage.getItem("kingDemonsLanguage");
+
+if (savedLanguage && translations[savedLanguage]) {
+    applyLanguage(savedLanguage);
+}
+</script>
+
+<script src="/app.js"></script>
+
+</body>
+</html>
