@@ -1,8 +1,8 @@
 
 /* =========================================
-   KING DEMONS MD V1.0.0
-   MULTI-SESSION DASHBOARD
-   DEMONS-TECH
+KING DEMONS MD V1.0.0
+MULTI-SESSION DASHBOARD
+DEMONS-TECH
 ========================================= */
 
 const PANEL_CONFIG = {
@@ -28,17 +28,13 @@ const pairingResult = document.getElementById("pairingResult");
 const pairingCodeElement = document.getElementById("pairingCode");
 const pairingCountdown = document.getElementById("pairingCountdown");
 const connectionStatus = document.getElementById("connectionStatus");
-
-const copyPairingCodeBtn =
-    document.getElementById("copyPairingCodeBtn");
+const copyPairingCodeBtn = document.getElementById("copyPairingCodeBtn");
 
 let activePhoneNumber = "";
 let pairingPollTimer = null;
 let statusPollTimer = null;
 let countdownTimer = null;
 let pairingSeconds = 0;
-
-// DASHBOARD HELPERS
 
 function setPanelStatus(status) {
     if (panelStatus) panelStatus.textContent = status;
@@ -85,7 +81,6 @@ async function checkPanelHealth() {
 }
 
 // MUSIC
-
 function updateMusicButton(isPlaying) {
     if (!musicButton) return;
 
@@ -126,7 +121,6 @@ if (musicButton && panelMusic) {
 }
 
 // ADMIN LOGOUT
-
 async function logoutAdmin() {
     if (!confirm("Are you sure you want to logout?")) return;
 
@@ -166,7 +160,6 @@ if (logoutButton) {
 }
 
 // PAIRING HELPERS
-
 function stopPairingTimers() {
     if (pairingPollTimer) clearInterval(pairingPollTimer);
     if (statusPollTimer) clearInterval(statusPollTimer);
@@ -186,14 +179,8 @@ function showPairingMessage(message, isError = false) {
 
 function hidePairingCode() {
     if (pairingResult) pairingResult.hidden = true;
-
-    if (pairingCodeElement) {
-        pairingCodeElement.textContent = "--------";
-    }
-
-    if (pairingCountdown) {
-        pairingCountdown.textContent = "";
-    }
+    if (pairingCodeElement) pairingCodeElement.textContent = "--------";
+    if (pairingCountdown) pairingCountdown.textContent = "";
 
     if (copyPairingCodeBtn) {
         copyPairingCodeBtn.hidden = true;
@@ -203,25 +190,34 @@ function hidePairingCode() {
 }
 
 // COPY PAIRING CODE
-
 async function copyPairingCode() {
-    const code = pairingCodeElement?.textContent?.trim();
+    const code = String(
+        pairingCodeElement?.textContent || ""
+    ).trim();
 
-    if (
-        !code ||
-        code === "--------" ||
-        code === "EXPIRED"
-    ) {
+    if (!code || code === "--------" || code === "EXPIRED") {
         showPairingMessage("No valid pairing code available.", true);
         return;
     }
 
     try {
-        if (!navigator.clipboard || !window.isSecureContext) {
-            throw new Error("Clipboard unavailable.");
-        }
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code);
+        } else {
+            const textarea = document.createElement("textarea");
+            textarea.value = code;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.select();
 
-        await navigator.clipboard.writeText(code);
+            const copied = document.execCommand("copy");
+            textarea.remove();
+
+            if (!copied) {
+                throw new Error("Copy failed.");
+            }
+        }
 
         if (copyPairingCodeBtn) {
             copyPairingCodeBtn.textContent = "✅ Copied!";
@@ -237,29 +233,21 @@ async function copyPairingCode() {
 
     } catch (error) {
         console.error("[COPY CODE]", error.message);
-
         showPairingMessage(
-            "Unable to copy automatically. Please copy the code manually.",
+            "Copy failed. Please select and copy the code manually.",
             true
         );
     }
 }
 
 if (copyPairingCodeBtn) {
-    copyPairingCodeBtn.addEventListener(
-        "click",
-        copyPairingCode
-    );
+    copyPairingCodeBtn.addEventListener("click", copyPairingCode);
 }
-
-// COUNTDOWN
 
 function startCountdown(seconds) {
     pairingSeconds = seconds;
 
-    if (pairingResult) {
-        pairingResult.hidden = false;
-    }
+    if (pairingResult) pairingResult.hidden = false;
 
     if (copyPairingCodeBtn) {
         copyPairingCodeBtn.hidden = false;
@@ -267,9 +255,7 @@ function startCountdown(seconds) {
         copyPairingCodeBtn.textContent = "📋 Copy Code";
     }
 
-    if (countdownTimer) {
-        clearInterval(countdownTimer);
-    }
+    if (countdownTimer) clearInterval(countdownTimer);
 
     function update() {
         if (pairingCountdown) {
@@ -297,8 +283,6 @@ function startCountdown(seconds) {
     update();
     countdownTimer = setInterval(update, 1000);
 }
-
-// POLL PAIRING CODE
 
 async function pollPairingCode() {
     if (!activePhoneNumber) return;
@@ -339,18 +323,12 @@ async function pollPairingCode() {
 
     } catch (error) {
         console.error("[PAIRING POLL]", error.message);
-
         showPairingMessage(error.message, true);
-
         stopPairingTimers();
 
-        if (pairButton) {
-            pairButton.disabled = false;
-        }
+        if (pairButton) pairButton.disabled = false;
     }
 }
-
-// WHATSAPP STATUS
 
 async function checkWhatsAppStatus() {
     if (!activePhoneNumber) return false;
@@ -381,7 +359,6 @@ async function checkWhatsAppStatus() {
 
             return true;
         }
-
     } catch (error) {
         console.error("[STATUS CHECK]", error.message);
     }
@@ -390,9 +367,7 @@ async function checkWhatsAppStatus() {
 }
 
 function startConnectionStatusPolling() {
-    if (statusPollTimer) {
-        clearInterval(statusPollTimer);
-    }
+    if (statusPollTimer) clearInterval(statusPollTimer);
 
     statusPollTimer = setInterval(async () => {
         const connected = await checkWhatsAppStatus();
@@ -404,7 +379,6 @@ function startConnectionStatusPolling() {
 }
 
 // GENERATE PAIRING CODE
-
 if (pairingForm) {
     pairingForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -455,16 +429,11 @@ if (pairingForm) {
                 "Session started. Waiting for pairing code..."
             );
 
-            pairingPollTimer = setInterval(
-                pollPairingCode,
-                1000
-            );
-
+            pairingPollTimer = setInterval(pollPairingCode, 1000);
             await pollPairingCode();
 
         } catch (error) {
             console.error("[PAIRING]", error.message);
-
             showPairingMessage(error.message, true);
 
             if (pairButton) {
@@ -476,7 +445,6 @@ if (pairingForm) {
 }
 
 // DASHBOARD
-
 async function refreshDashboard() {
     await checkPanelHealth();
 }
