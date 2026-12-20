@@ -19,6 +19,102 @@
 
     <div class="background-overlay"></div>
 
+<!-- SCREEN 1: SETTINGS ACCESS -->
+<section id="settingsAccessScreen" class="access-screen">
+
+    <header class="access-topbar">
+        <img src="/assets/logo.png"
+             alt="KING DEMONS MD"
+             class="access-logo">
+
+        <a href="/login" class="access-admin">
+            <span>👤</span>
+            <small>ADMIN</small>
+        </a>
+    </header>
+
+    <main class="access-content">
+        <div class="access-card">
+
+            <h1>PANEL SETTINGS</h1>
+
+            <label for="accessLanguage">
+                🌐 CHANGE LANGUAGE
+            </label>
+
+            <select id="accessLanguage" class="access-input">
+                <option value="en">🇬🇧 English</option>
+                <option value="fr">🇫🇷 Français</option>
+                <option value="es">🇪🇸 Español</option>
+                <option value="zh">🇨🇳 中文</option>
+            </select>
+
+            <div class="access-status">
+                <span id="accessConnected" class="status-choice">
+                    🟢 CONNECTED
+                </span>
+
+                <span id="accessDisconnected"
+                      class="status-choice selected disconnected">
+                    🔴 DISCONNECTED
+                </span>
+            </div>
+
+            <form id="settingsAccessForm">
+
+                <label for="accessNumber" id="accessNumberLabel">
+                    Number:
+                </label>
+
+                <input
+                    id="accessNumber"
+                    class="access-input"
+                    type="tel"
+                    inputmode="numeric"
+                    placeholder="WhatsApp number"
+                    required
+                >
+
+                <label for="accessCode" id="accessCodeLabel">
+                    Code:
+                </label>
+
+                <input
+                    id="accessCode"
+                    class="access-input"
+                    type="text"
+                    maxlength="6"
+                    minlength="6"
+                    placeholder="Access code"
+                    required
+                >
+
+                <button
+                    type="submit"
+                    id="verifyAccessButton"
+                    class="access-verify">
+                    Vérifier
+                </button>
+
+                <p id="accessMessage" aria-live="polite"></p>
+
+            </form>
+
+            <p id="accessIntro" class="access-intro">
+                Welcome to KING DEMONS MD Settings.
+                Enter your WhatsApp number and the access
+                code received through the .settings command.
+            </p>
+
+        </div>
+    </main>
+
+    <footer class="access-footer">
+        KING DEMONS MD © 2026 | DEMONS-TECH
+    </footer>
+
+</section>
+
     <!-- PANEL -->
     <div class="panel-container">
 
