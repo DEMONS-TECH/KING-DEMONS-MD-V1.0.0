@@ -31,12 +31,11 @@ const panelSettingsService =
 const connectionManager = require("../src/connection");
 
 const pairingAttempts = new Map();
-
 const PAIRING_COOLDOWN = 60 * 1000;
 
 const app = express();
 
-// HOSTING PORT FIRST
+// HOSTING PORT
 const PORT = Number(
     process.env.PORT ||
     process.env.PANEL_PORT ||
@@ -61,6 +60,7 @@ const LEGACY_SETTINGS_FILE = path.join(
 
 // SECURITY CONFIGURATION
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
+
 const OWNER_NUMBER = String(
     process.env.OWNER_NUMBER || ""
 ).replace(/\D/g, "");
@@ -92,7 +92,6 @@ if (
 // EXPRESS CONFIGURATION
 app.disable("x-powered-by");
 
-// TRUST HOSTING PROXY IN PRODUCTION
 if (IS_PRODUCTION) {
     app.set("trust proxy", 1);
 }
@@ -125,14 +124,10 @@ app.use(session({
     }
 }));
 
-
 // SETTINGS STORE
-// Use the same settings file as the WhatsApp bot.
-
 function readSettings() {
     return panelSettingsService.getSettings();
 }
-
 
 // CHECK WHATSAPP PANEL SESSION
 function isPanelSessionActive(req) {
@@ -161,7 +156,7 @@ function isPanelSessionActive(req) {
 
 // ADMIN AUTHENTICATION MIDDLEWARE
 function requireAdmin(req, res, next) {
-    if (req.session && req.session.isAdmin === true) {
+    if (req.session?.isAdmin === true) {
         return next();
     }
 
@@ -176,10 +171,8 @@ function requireAdmin(req, res, next) {
 }
 
 // PANEL ACCESS MIDDLEWARE
-// Administrators and valid WhatsApp access-code users
-// can open the settings panel.
 function requirePanelAccess(req, res, next) {
-    if (req.session && req.session.isAdmin === true) {
+    if (req.session?.isAdmin === true) {
         return next();
     }
 
@@ -207,11 +200,20 @@ const MAX_ATTEMPTS = 5;
 const LOCK_TIME = 15 * 60 * 1000;
 
 function getClientKey(req) {
-    return req.socket.remoteAddress || "unknown";
+    return req.ip ||
+        req.socket.remoteAddress ||
+        "unknown";
 }
 
 // SAFE PASSWORD COMPARISON
 function verifyPassword(input, stored) {
+    if (
+        typeof input !== "string" ||
+        typeof stored !== "string"
+    ) {
+        return false;
+    }
+
     const inputHash = crypto
         .createHash("sha256")
         .update(input)
@@ -267,18 +269,25 @@ function registerFailedAccessAttempt(key) {
     accessAttempts.set(key, current);
 }
 
-// LOGIN PAGE
+// =========================================
+// OWNER LOGIN PAGE
+// =========================================
+
 app.get("/login", (req, res) => {
-    if (req.session.isAdmin === true) {
-        return res.redirect("/");
+    if (req.session?.isAdmin === true) {
+        return res.redirect("/control");
     }
 
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "login.html")
     );
 });
 
-// LOGIN API
+// =========================================
+// OWNER LOGIN API
+// OWNER NUMBER + PANEL PASSWORD
+// =========================================
+
 app.post("/api/login", async (req, res) => {
     const key = getClientKey(req);
     const now = Date.now();
@@ -292,91 +301,74 @@ app.post("/api/login", async (req, res) => {
         });
     }
 
-    if (!PANEL_PASSWORD || !SESSION_SECRET) {
+    if (
+        !OWNER_NUMBER ||
+        !PANEL_PASSWORD ||
+        !SESSION_SECRET
+    ) {
         return res.status(503).json({
             success: false,
-            message: "Panel security is not configured."
+            message: "Owner security is not configured."
         });
     }
 
     const ownerNumber = String(
-    req.body?.ownerNumber || ""
-).replace(/\D/g, "");
+        req.body?.ownerNumber || ""
+    ).replace(/\D/g, "");
 
-const password = req.body?.password;
+    const password = req.body?.password;
 
-if (
-    !OWNER_NUMBER ||
-    !PANEL_PASSWORD ||
-    !SESSION_SECRET
-) {
-    return res.status(503).json({
-        success: false,
-        message: "Owner security is not configured."
-    });
-}
-
-if (
-    !ownerNumber ||
-    ownerNumber.length < 8 ||
-    ownerNumber.length > 15 ||
-    typeof password !== "string" ||
-    password.length === 0 ||
-    password.length > 200
-) {
-    return res.status(400).json({
-        success: false,
-        message: "OWNER Number and Panel Password are required."
-    });
-}
-
-const numberIsValid =
-    ownerNumber.length === OWNER_NUMBER.length &&
-    crypto.timingSafeEqual(
-        Buffer.from(ownerNumber),
-        Buffer.from(OWNER_NUMBER)
-    );
-
-const passwordIsValid = verifyPassword(
-    password,
-    PANEL_PASSWORD
-);
-
-if (!numberIsValid || !passwordIsValid) {
-    const current = attempts || {
-        count: 0,
-        blockedUntil: 0
-    };
-
-    current.count += 1;
-
-    if (current.count >= MAX_ATTEMPTS) {
-        current.count = 0;
-        current.blockedUntil = now + LOCK_TIME;
+    if (
+        ownerNumber.length < 8 ||
+        ownerNumber.length > 15 ||
+        typeof password !== "string" ||
+        password.length === 0 ||
+        password.length > 200
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "OWNER Number and Panel Password are required."
+        });
     }
 
-    loginAttempts.set(key, current);
+    const numberIsValid =
+        ownerNumber.length === OWNER_NUMBER.length &&
+        crypto.timingSafeEqual(
+            Buffer.from(ownerNumber),
+            Buffer.from(OWNER_NUMBER)
+        );
 
-    return res.status(401).json({
-        success: false,
-        message: "Incorrect OWNER Number or Panel Password."
-    });
-}
+    const passwordIsValid = verifyPassword(
+        password,
+        PANEL_PASSWORD
+    );
 
-loginAttempts.delete(key);
+    if (!numberIsValid || !passwordIsValid) {
+        const current = attempts || {
+            count: 0,
+            blockedUntil: 0
+        };
+
+        current.count += 1;
+
+        if (current.count >= MAX_ATTEMPTS) {
+            current.count = 0;
+            current.blockedUntil = now + LOCK_TIME;
+        }
 
         loginAttempts.set(key, current);
 
         return res.status(401).json({
             success: false,
-            message: "Incorrect administrator password."
+            message: "Incorrect OWNER Number or Panel Password."
         });
     }
 
+    // LOGIN SUCCESS
     loginAttempts.delete(key);
 
     try {
-        // CREATE A NEW SESSION AFTER LOGIN
+        // PREVENT SESSION FIXATION
         await new Promise((resolve, reject) => {
             req.session.regenerate(error => {
                 if (error) return reject(error);
@@ -395,7 +387,8 @@ loginAttempts.delete(key);
 
         return res.json({
             success: true,
-            message: "Login successful."
+            message: "Login successful.",
+            redirect: "/control"
         });
 
     } catch (error) {
@@ -440,7 +433,6 @@ app.post("/api/access/redeem", async (req, res) => {
     }
 
     try {
-        // EACH CODE CAN ONLY BE USED ONCE.
         const access = await panelAccessService.redeemAccessCode(
             code.trim().toUpperCase()
         );
@@ -461,7 +453,7 @@ app.post("/api/access/redeem", async (req, res) => {
 
         accessAttempts.delete(key);
 
-        // PREVENT SESSION FIXATION.
+        // PREVENT SESSION FIXATION
         await new Promise((resolve, reject) => {
             req.session.regenerate(error => {
                 if (error) return reject(error);
@@ -469,7 +461,6 @@ app.post("/api/access/redeem", async (req, res) => {
             });
         });
 
-        // BIND PANEL SESSION TO WHATSAPP USER.
         req.session.isPanelUser = true;
         req.session.panelJid = access.jid;
         req.session.panelConnectionSessionId = access.sessionId;
@@ -573,36 +564,38 @@ app.post("/api/logout", requireAdmin, (req, res) => {
     });
 });
 
+// =========================================
 // PUBLIC CONNECTION LANDING PAGE
+// =========================================
+
 app.get("/", (req, res) => {
     if (req.session?.isAdmin === true) {
         return res.redirect("/control");
     }
 
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "landing.html")
     );
 });
 
 // USER CONNECTION PAGE
 app.get("/connection", (req, res) => {
-    res.redirect("/");
+    return res.redirect("/");
 });
 
-// OWNER PANEL CONTROL - ADMIN ONLY
+// OWNER PANEL CONTROL
 app.get("/control", requireAdmin, (req, res) => {
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "index.html")
     );
 });
 
-// SETTINGS PAGE - ADMIN OR VALID WHATSAPP ACCESS
-// SETTINGS PAGE - SUPPORT BOTH URLS
+// SETTINGS PAGE
 app.get(
     ["/setting", "/settings"],
     requirePanelAccess,
     (req, res) => {
-        res.sendFile(
+        return res.sendFile(
             path.join(PUBLIC_DIR, "settings.html")
         );
     }
@@ -735,9 +728,9 @@ app.get("/api/whatsapp/status/:phoneNumber", (req, res) => {
     });
 });
 
-// HEALTH CHECK - PUBLIC
+// HEALTH CHECK
 app.get("/api/health", (req, res) => {
-    res.json({
+    return res.json({
         success: true,
         bot: "KING DEMONS MD",
         panel: "ONLINE",
@@ -747,7 +740,7 @@ app.get("/api/health", (req, res) => {
 
 // CHECK ADMIN OR PANEL SESSION
 app.get("/api/session", (req, res) => {
-    if (req.session && req.session.isAdmin === true) {
+    if (req.session?.isAdmin === true) {
         return res.json({
             success: true,
             authenticated: true,
@@ -769,7 +762,7 @@ app.get("/api/session", (req, res) => {
     });
 });
 
-// GET SETTINGS - ADMIN OR VALID WHATSAPP ACCESS
+// GET SETTINGS
 app.get("/api/settings", requirePanelAccess, (req, res) => {
     try {
         return res.json({
@@ -786,7 +779,7 @@ app.get("/api/settings", requirePanelAccess, (req, res) => {
     }
 });
 
-// SAVE SETTINGS - ADMIN OR VALID WHATSAPP ACCESS
+// SAVE SETTINGS
 app.post("/api/settings", requirePanelAccess, (req, res) => {
     try {
         const result = panelSettingsService.saveSettings(
@@ -816,7 +809,10 @@ app.post("/api/settings", requirePanelAccess, (req, res) => {
     }
 });
 
-// PROTECT DIRECT ACCESS TO PRIVATE HTML FILES
+// =========================================
+// PROTECT DIRECT ACCESS TO PRIVATE HTML
+// =========================================
+
 app.use((req, res, next) => {
     const panelFiles = [
         "/setting.html",
@@ -837,61 +833,50 @@ app.use((req, res, next) => {
         return requireAdmin(req, res, next);
     }
 
-    next();
+    return next();
 });
 
-/* =================================
-   ADMIN PROFILE ROUTE
-================================= */
-
+// ADMIN PROFILE ROUTE
 app.get("/profile", requireAdmin, (req, res) => {
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "profile.html")
     );
 });
 
-// PROTECT PROFILE HTML
 app.get("/profile.html", requireAdmin, (req, res) => {
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "profile.html")
     );
 });
-
-/* =================================
-   PROTECT PRIVATE HTML FILES
-================================= */
 
 // PROTECT DASHBOARD HTML
 app.get("/index.html", requireAdmin, (req, res) => {
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "index.html")
     );
 });
 
 // PROTECT SETTINGS HTML
 app.get("/settings.html", requirePanelAccess, (req, res) => {
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "settings.html")
     );
 });
 
 // LEGACY SETTINGS ROUTE
 app.get("/setting.html", requirePanelAccess, (req, res) => {
-    res.redirect("/setting");
+    return res.redirect("/setting");
 });
 
-/* =================================
-   ABOUT PAGE ROUTE
-================================= */
-
+// ABOUT PAGE
 app.get("/about", requireAdmin, (req, res) => {
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "about.html")
     );
 });
 
 app.get("/about.html", requireAdmin, (req, res) => {
-    res.sendFile(
+    return res.sendFile(
         path.join(PUBLIC_DIR, "about.html")
     );
 });
@@ -902,7 +887,7 @@ app.use(express.static(PUBLIC_DIR, {
     dotfiles: "deny"
 }));
 
-// SERVE ONLY APPROVED MEDIA FILES
+// APPROVED MEDIA FILES
 app.get("/media/:filename", (req, res, next) => {
     const allowedFiles = [
         "panel-background.mp4",
@@ -923,7 +908,7 @@ app.get("/media/:filename", (req, res, next) => {
     );
 });
 
-// LOGO
+// LOGO AND ASSETS
 app.use("/assets", express.static(ASSETS_DIR, {
     dotfiles: "deny",
     index: false
@@ -931,7 +916,7 @@ app.use("/assets", express.static(ASSETS_DIR, {
 
 // 404 HANDLER
 app.use((req, res) => {
-    res.status(404).json({
+    return res.status(404).json({
         success: false,
         message: "Page not found."
     });
@@ -948,28 +933,37 @@ app.use((error, req, res, next) => {
         return next(error);
     }
 
-    res.status(500).json({
+    return res.status(500).json({
         success: false,
         message: "Internal server error."
     });
 });
 
+// =========================================
 // START SERVER
+// =========================================
+
 if (require.main === module) {
-    if (!PANEL_PASSWORD || !SESSION_SECRET) {
+    if (
+        !OWNER_NUMBER ||
+        !PANEL_PASSWORD ||
+        !SESSION_SECRET
+    ) {
         console.error(
-            "[PANEL] Missing PANEL_PASSWORD or PANEL_SESSION_SECRET."
+            "[PANEL] Missing OWNER_NUMBER, PANEL_PASSWORD or PANEL_SESSION_SECRET."
         );
 
         process.exit(1);
     }
 
     if (
+        OWNER_NUMBER.length < 8 ||
+        OWNER_NUMBER.length > 15 ||
         PANEL_PASSWORD.length < 12 ||
         SESSION_SECRET.length < 32
     ) {
         console.error(
-            "[PANEL] Password must be at least 12 characters and session secret at least 32 characters."
+            "[PANEL] Invalid security configuration. Check OWNER_NUMBER, PANEL_PASSWORD and PANEL_SESSION_SECRET."
         );
 
         process.exit(1);
@@ -978,8 +972,10 @@ if (require.main === module) {
     app.listen(PORT, "0.0.0.0", () => {
         console.log("--------------------------------");
         console.log(" KING DEMONS MD CONTROL PANEL");
+        console.log(" OWNER NUMBER LOGIN ENABLED");
         console.log(" SECURE ADMIN LOGIN ENABLED");
         console.log(" WHATSAPP CODE ACCESS ENABLED");
+        console.log(" WHATSAPP PAIRING ENABLED");
         console.log(` PORT: ${PORT}`);
         console.log(` DATA: ${DATA_DIR}`);
         console.log("--------------------------------");
