@@ -1,211 +1,220 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KING DEMONS MD - ADMIN</title>
+<link rel="stylesheet" href="/style.css">
 
-    <title>KING DEMONS MD - Admin Login</title>
+<style>
+.login-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
 
-    <link rel="stylesheet" href="/style.css">
+.login-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 30px;
+    text-align: center;
+    background: rgba(12,12,12,.96);
+    border: 1px solid rgba(229,9,20,.5);
+    border-radius: 18px;
+    box-shadow: 0 0 35px rgba(229,9,20,.15);
+}
 
-    <style>
-        .login-wrapper {
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
+.login-logo {
+    width: 90px;
+    height: 90px;
+    object-fit: contain;
+    margin-bottom: 15px;
+}
 
-        .login-card {
-            width: 100%;
-            max-width: 400px;
-            padding: 35px;
-            text-align: center;
-            background: rgba(12, 12, 12, 0.96);
-            border: 1px solid rgba(229, 9, 20, 0.4);
-            border-radius: 18px;
-            box-shadow: 0 0 35px rgba(229, 9, 20, 0.12);
-        }
+.login-card h1 {
+    font-size: 23px;
+    margin-bottom: 8px;
+}
 
-        .login-logo {
-            width: 100px;
-            height: 100px;
-            object-fit: contain;
-            margin-bottom: 18px;
-        }
+.login-card p {
+    color: #999;
+    font-size: 13px;
+    margin-bottom: 25px;
+}
 
-        .login-card h1 {
-            font-size: 22px;
-            margin-bottom: 8px;
-        }
+.login-card label {
+    display: block;
+    text-align: left;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
 
-        .login-card .subtitle {
-            color: #999;
-            font-size: 13px;
-            margin-bottom: 28px;
-        }
+.login-card input {
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 18px;
+    color: white;
+    background: #191919;
+    border: 1px solid #333;
+    border-radius: 9px;
+    outline: none;
+}
 
-        .login-card label {
-            display: block;
-            text-align: left;
-            font-size: 13px;
-            margin-bottom: 9px;
-        }
+.login-card input:focus {
+    border-color: #e50914;
+}
 
-        .login-card input {
-            width: 100%;
-            padding: 14px;
-            color: white;
-            background: #1b1b1b;
-            border: 1px solid #333;
-            border-radius: 9px;
-            outline: none;
-            margin-bottom: 18px;
-        }
+.login-card button {
+    width: 100%;
+    padding: 14px;
+    color: white;
+    background: #e50914;
+    border: none;
+    border-radius: 9px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-        .login-card input:focus {
-            border-color: #e50914;
-        }
+.login-card button:disabled {
+    opacity: .6;
+}
 
-        .login-card button {
-            width: 100%;
-            padding: 14px;
-            color: white;
-            background: #e50914;
-            border: none;
-            border-radius: 9px;
-            font-weight: bold;
-            cursor: pointer;
-        }
+#loginMessage {
+    margin-top: 15px;
+    min-height: 20px;
+}
 
-        .login-card button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        #loginMessage {
-            min-height: 20px;
-            margin-top: 15px;
-            font-size: 13px;
-        }
-
-        .login-footer {
-            color: #777;
-            font-size: 11px;
-            margin-top: 25px;
-        }
-    </style>
+.login-footer {
+    margin-top: 25px;
+    color: #777;
+    font-size: 11px;
+}
+</style>
 </head>
 
 <body>
 
-    <video class="background-video" autoplay muted loop playsinline>
-        <source src="/media/panel-background.mp4" type="video/mp4">
-    </video>
+<video class="background-video" autoplay muted loop playsinline>
+    <source src="/media/panel-background.mp4" type="video/mp4">
+</video>
 
-    <div class="background-overlay"></div>
+<div class="background-overlay"></div>
 
-    <main class="login-wrapper">
+<main class="login-wrapper">
 
-        <section class="login-card">
+<section class="login-card">
 
-            <img
-                src="/assets/logo.png"
-                alt="KING DEMONS MD Logo"
-                class="login-logo"
-            >
+    <img
+        src="/assets/logo.png"
+        alt="KING DEMONS MD"
+        class="login-logo"
+    >
 
-            <h1>KING DEMONS MD</h1>
+    <h1>ADMIN ACCESS</h1>
 
-            <p class="subtitle">
-                DEMONS-TECH | Administrator Access
-            </p>
+    <p>KING DEMONS PANEL CONTROL</p>
 
-            <form id="loginForm">
+    <form id="loginForm">
 
-                <label for="adminPassword">
-                    Administrator Password
-                </label>
+        <label for="ownerNumber">OWNER Number</label>
 
-                <input
-                    type="password"
-                    id="adminPassword"
-                    placeholder="Enter your password"
-                    autocomplete="current-password"
-                    required
-                >
+        <input
+            type="tel"
+            id="ownerNumber"
+            placeholder="Enter OWNER Number"
+            autocomplete="username"
+            required
+        >
 
-                <button type="submit" id="loginButton">
-                    LOGIN
-                </button>
+        <label for="panelPassword">Panel Password</label>
 
-                <p id="loginMessage" aria-live="polite"></p>
+        <input
+            type="password"
+            id="panelPassword"
+            placeholder="Enter Panel Password"
+            autocomplete="current-password"
+            required
+        >
 
-            </form>
+        <button type="submit" id="loginButton">
+            LOGIN TO PANEL CONTROL
+        </button>
 
-            <p class="login-footer">
-                KING DEMONS MD V1.0.0<br>
-                Authorized access only
-            </p>
+        <div id="loginMessage" aria-live="polite"></div>
 
-        </section>
+    </form>
 
-    </main>
+    <div class="login-footer">
+        © 2026 KING DEMONS MD — Powered by DEMONS-TECH
+    </div>
 
-    <script>
-        const loginForm = document.getElementById("loginForm");
-        const passwordInput = document.getElementById("adminPassword");
-        const loginButton = document.getElementById("loginButton");
-        const loginMessage = document.getElementById("loginMessage");
+</section>
+</main>
 
-        loginForm.addEventListener("submit", async (event) => {
-            event.preventDefault();
+<script>
+const loginForm = document.getElementById("loginForm");
+const ownerNumber = document.getElementById("ownerNumber");
+const panelPassword = document.getElementById("panelPassword");
+const loginButton = document.getElementById("loginButton");
+const loginMessage = document.getElementById("loginMessage");
 
-            const password = passwordInput.value;
+loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
 
-            if (!password) {
-                loginMessage.textContent = "Enter your password.";
-                loginMessage.style.color = "#ff5252";
-                return;
-            }
+    const number = ownerNumber.value.replace(/\D/g, "");
+    const password = panelPassword.value;
 
-            loginButton.disabled = true;
-            loginButton.textContent = "CONNECTING...";
+    if (!number || !password) {
+        loginMessage.textContent =
+            "OWNER Number and Panel Password are required.";
 
-            try {
-                const response = await fetch("/api/login", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({ password })
-                });
+        loginMessage.style.color = "#ff5252";
+        return;
+    }
 
-                const result = await response.json();
+    loginButton.disabled = true;
+    loginButton.textContent = "VERIFYING...";
 
-                if (!response.ok || !result.success) {
-                    throw new Error(
-                        result.message || "Login failed."
-                    );
-                }
-
-                loginMessage.textContent = "Login successful!";
-                loginMessage.style.color = "#00d084";
-
-                window.location.href = "/";
-
-            } catch (error) {
-                loginMessage.textContent = error.message;
-                loginMessage.style.color = "#ff5252";
-
-            } finally {
-                loginButton.disabled = false;
-                loginButton.textContent = "LOGIN";
-                passwordInput.value = "";
-            }
+    try {
+        const response = await fetch("/api/login", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                ownerNumber: number,
+                password
+            })
         });
-    </script>
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "Access denied."
+            );
+        }
+
+        loginMessage.textContent = "Access granted!";
+        loginMessage.style.color = "#00d084";
+
+        window.location.replace("/control");
+
+    } catch (error) {
+        loginMessage.textContent = error.message;
+        loginMessage.style.color = "#ff5252";
+
+    } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "LOGIN TO PANEL CONTROL";
+        panelPassword.value = "";
+    }
+});
+</script>
 
 </body>
 </html>
