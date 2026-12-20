@@ -55,6 +55,7 @@
                     <button id="musicButton" class="music-button">
                         ♫ Music OFF
                     </button>
+
                     <button id="logoutButton" class="music-button">
                         🚪 Logout
                     </button>
@@ -66,14 +67,17 @@
                     <span class="tag">DEMONS-TECH</span>
                     <h2>Control Your Bot</h2>
                     <p>Welcome to KING DEMONS MD V1.0.0.</p>
+
                     <a href="/setting" class="primary-button">
                         Open Settings →
                     </a>
                 </div>
 
-                <img src="/assets/logo.png"
-                     alt="KING DEMONS MD"
-                     class="welcome-logo">
+                <img
+                    src="/assets/logo.png"
+                    alt="KING DEMONS MD"
+                    class="welcome-logo"
+                >
             </section>
 
             <!-- MULTI SESSION -->
@@ -95,9 +99,11 @@
                         required
                     >
 
-                    <button type="submit"
-                            class="primary-button"
-                            id="pairButton">
+                    <button
+                        type="submit"
+                        class="primary-button"
+                        id="pairButton"
+                    >
                         Generate Pairing Code
                     </button>
                 </form>
@@ -109,16 +115,21 @@
 
                     <h2 id="pairingCode">--------</h2>
 
+                    <!-- COPY PAIRING CODE -->
                     <button
                         type="button"
                         id="copyPairingCodeBtn"
                         class="primary-button"
-                        hidden>
+                        hidden
+                    >
                         📋 Copy Code
                     </button>
 
                     <p id="pairingCountdown"></p>
-                    <p>Enter this code in WhatsApp Linked Devices.</p>
+
+                    <p>
+                        Enter this code in WhatsApp Linked Devices.
+                    </p>
                 </div>
 
                 <div id="connectionStatus">
@@ -184,5 +195,6 @@
     <script src="app.js"></script>
     <script src="/session-check.js"></script>
     <script src="/logout.js"></script>
+
 </body>
 </html>
