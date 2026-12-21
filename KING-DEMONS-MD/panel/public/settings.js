@@ -849,7 +849,6 @@ async function logoutWhatsApp() {
 
 }
 
-
 /* =========================================
    INITIALIZE SETTINGS PANEL
 ========================================= */
