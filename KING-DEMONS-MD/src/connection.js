@@ -117,29 +117,71 @@ async function sendActivationMessage(sock, phoneNumber) {
     if (!number) return false;
 
     const text =
-`╭━━━━━━━━━━━━━━━━━━━━╮
-   👑 KING DEMONS MD V1.0.0
-╰━━━━━━━━━━━━━━━━━━━━╯
+`╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+       👑 KING DEMONS MD
+          VERSION 1.0.0
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
 
-✅ Your WhatsApp bot is connected!
+🔥 SYSTEM CONNECTION SUCCESSFUL
 
-Use the command:
-.alive
+Welcome to the official KING DEMONS MD
+WhatsApp Automation System.
 
-⚙️ Settings:
-.settings
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 👑 BOT INFORMATION
+┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫
+┃ 🤖 Bot: KING DEMONS MD
+┃ ⚙️ Version: 1.0.0
+┃ 👨‍💻 Developer: DEMONS-TECH
+┃ 🟢 Status: ONLINE
+┃ 🔗 Connection: SUCCESSFUL
+┃ 🛡️ Security: ENABLED
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-👹 BY DEMONS TECH`;
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 🚀 QUICK ACCESS
+┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫
+┃ 📌 .alive - Check bot status
+┃ ⚙️ .settings - Bot settings
+┃ 📖 .menu - All commands
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+✨ Your WhatsApp assistant is ready!
+
+👹 POWERED BY DEMONS-TECH
+       © 2026 KING DEMONS MD`;
 
     try {
+        const fs = require('fs');
+        const path = require('path');
+
+        const logoPath = path.join(
+            __dirname,
+            '../assets/logo.png'
+        );
+
+        if (!fs.existsSync(logoPath)) {
+            throw new Error('Bot logo not found: ' + logoPath);
+        }
+
+        const logo = fs.readFileSync(logoPath);
+
         await sock.sendMessage(
             `${number}@s.whatsapp.net`,
-            { text }
+            {
+                image: logo,
+                caption: text
+            }
         );
 
         return true;
+
     } catch (error) {
-        console.error('[ACTIVATION ERROR]', error.message);
+        console.error(
+            '[ACTIVATION MESSAGE ERROR]',
+            error.message
+        );
+
         return false;
     }
 }
