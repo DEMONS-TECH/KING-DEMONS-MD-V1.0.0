@@ -170,6 +170,24 @@ async function messageHandler(sock, message, sessionId = 'default') {
             `👑 COMMAND: ${commandName} | FROM: ${sender} | MODE: ${mode}`
         );
 
+// 👹 KING DEMONS COMMAND REACTION
+try {
+    await sock.sendMessage(
+        jid,
+        {
+            react: {
+                text: '👹',
+                key: message.key
+            }
+        }
+    );
+} catch (error) {
+    console.error(
+        '[DEMON REACTION ERROR]',
+        error.message
+    );
+}
+
         return await executeCommand(context);
 
     } catch (error) {
