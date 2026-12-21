@@ -1,6 +1,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,126 +9,344 @@
     <title>KING DEMONS MD - Settings</title>
 
     <link rel="stylesheet" href="/style.css">
+
+    <style>
+        /* ACCESS SCREEN */
+        #settingsAccessScreen {
+            position: relative;
+            z-index: 5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 18px;
+            color: white;
+        }
+
+        .access-topbar {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            width: 100%;
+        }
+
+        .access-logo {
+            grid-column: 2;
+            justify-self: center;
+            width: 78px;
+            height: 78px;
+            object-fit: contain;
+        }
+
+        .access-admin {
+            grid-column: 3;
+            justify-self: end;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: white;
+            text-decoration: none;
+            padding: 8px;
+        }
+
+        .access-admin span {
+            font-size: 22px;
+        }
+
+        .access-admin small {
+            font-size: 10px;
+        }
+
+        .access-content {
+            width: 100%;
+            max-width: 520px;
+            margin: 28px auto;
+            flex: 1;
+        }
+
+        .access-card {
+            background: rgba(12,12,12,.95);
+            border: 1px solid rgba(229,9,20,.5);
+            border-radius: 17px;
+            padding: 24px 20px;
+        }
+
+        .access-card h1 {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .access-card label {
+            display: block;
+            margin: 14px 0 7px;
+            font-weight: bold;
+        }
+
+        .access-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 13px;
+            color: white;
+            background: #191919;
+            border: 1px solid #444;
+            border-radius: 9px;
+        }
+
+        .access-language {
+            width: 100%;
+            padding: 11px;
+            color: white;
+            background: #191919;
+            border: 1px solid #444;
+            border-radius: 9px;
+        }
+
+        .access-status {
+            display: flex;
+            gap: 10px;
+            margin: 22px 0;
+        }
+
+        .status-choice {
+            flex: 1;
+            text-align: center;
+            padding: 13px 5px;
+            background: #171717;
+            border: 1px solid #444;
+            border-radius: 9px;
+            color: #888;
+            opacity: .6;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-choice.selected.connected {
+            background: #075b36;
+            border-color: #00c875;
+            color: white;
+            opacity: 1;
+        }
+
+        .status-choice.selected.disconnected {
+            background: #76151b;
+            border-color: #e50914;
+            color: white;
+            opacity: 1;
+        }
+
+        .access-verify {
+            width: 100%;
+            padding: 14px;
+            margin-top: 18px;
+            background: #e50914;
+            color: white;
+            border: none;
+            border-radius: 9px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .access-verify:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
+        .access-message {
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        .access-intro {
+            margin-top: 22px;
+            color: #aaa;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .access-footer {
+            text-align: center;
+            color: #888;
+            padding: 20px 5px;
+            font-size: 11px;
+        }
+
+        /* KEEP ORIGINAL BACKGROUND FOR BOTH SCREENS */
+        .background-video {
+            position: fixed;
+            z-index: -2;
+        }
+
+        .background-overlay {
+            position: fixed;
+            z-index: -1;
+        }
+
+        /* HIDE SETTINGS UNTIL ACCESS IS VERIFIED */
+        body:not(.access-granted) .panel-container {
+            display: none !important;
+        }
+
+        body.access-granted #settingsAccessScreen {
+            display: none !important;
+        }
+
+        body.access-granted .panel-container {
+            display: flex;
+        }
+
+        @media(max-width:480px) {
+            .access-logo {
+                width: 68px;
+                height: 68px;
+            }
+
+            .access-card {
+                padding: 20px 16px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-    <!-- BACKGROUND -->
+    <!-- ORIGINAL BACKGROUND - DO NOT REMOVE -->
     <video class="background-video" autoplay muted loop playsinline>
         <source src="/media/panel-background.mp4" type="video/mp4">
     </video>
 
     <div class="background-overlay"></div>
 
-<!-- SCREEN 1: SETTINGS ACCESS -->
-<section id="settingsAccessScreen" class="access-screen">
+    <!-- FIRST SCREEN: SETTINGS ACCESS -->
+    <section id="settingsAccessScreen" class="access-screen">
 
-    <header class="access-topbar">
-        <img src="/assets/logo.png"
-             alt="KING DEMONS MD"
-             class="access-logo">
+        <header class="access-topbar">
 
-        <a href="/login" class="access-admin">
-            <span>👤</span>
-            <small>ADMIN</small>
-        </a>
-    </header>
+            <img
+                src="/assets/logo.png"
+                alt="KING DEMONS Logo"
+                class="access-logo"
+            >
 
-    <main class="access-content">
-        <div class="access-card">
+            <a href="/login" class="access-admin">
+                <span>👤</span>
+                <small>ADMIN</small>
+            </a>
 
-            <h1>PANEL SETTINGS</h1>
+        </header>
 
-            <label for="accessLanguage">
-                🌐 CHANGE LANGUAGE
-            </label>
+        <main class="access-content">
 
-            <select id="accessLanguage" class="access-input">
-                <option value="en">🇬🇧 English</option>
-                <option value="fr">🇫🇷 Français</option>
-                <option value="es">🇪🇸 Español</option>
-                <option value="zh">🇨🇳 中文</option>
-            </select>
+            <div class="access-card">
 
-            <div class="access-status">
-                <span id="accessConnected" class="status-choice">
-                    🟢 CONNECTED
-                </span>
+                <h1>PANEL SETTINGS</h1>
 
-                <span id="accessDisconnected"
-                      class="status-choice selected disconnected">
-                    🔴 DISCONNECTED
-                </span>
+                <label for="accessLanguage">
+                    🌐 CHANGE LANGUAGE
+                </label>
+
+                <select id="accessLanguage" class="access-language">
+                    <option value="en">English</option>
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                    <option value="zh">中文</option>
+                </select>
+
+                <!-- CONNECTION STATUS -->
+                <div class="access-status">
+
+                    <div
+                        id="accessConnected"
+                        class="status-choice connected"
+                    >
+                        🟢 CONNECTED
+                    </div>
+
+                    <div
+                        id="accessDisconnected"
+                        class="status-choice disconnected selected"
+                    >
+                        🔴 DISCONNECTED
+                    </div>
+
+                </div>
+
+                <!-- VERIFICATION FORM -->
+                <form id="settingsAccessForm">
+
+                    <label for="accessNumber" id="accessNumberLabel">
+                        Number:
+                    </label>
+
+                    <input
+                        type="tel"
+                        id="accessNumber"
+                        class="access-input"
+                        placeholder="509XXXXXXXX"
+                        autocomplete="tel"
+                        required
+                    >
+
+                    <label for="accessCode" id="accessCodeLabel">
+                        Code:
+                    </label>
+
+                    <input
+                        type="text"
+                        id="accessCode"
+                        class="access-input"
+                        placeholder="Enter your access code"
+                        maxlength="6"
+                        autocomplete="one-time-code"
+                        required
+                    >
+
+                    <button
+                        type="submit"
+                        class="access-verify"
+                        id="verifyAccessButton"
+                    >
+                        Vérifier
+                    </button>
+
+                    <p
+                        id="accessMessage"
+                        class="access-message"
+                        aria-live="polite"
+                    ></p>
+
+                </form>
+
+                <p id="accessIntro" class="access-intro">
+                    Welcome to KING DEMONS MD Settings. Enter the WhatsApp
+                    number that received your access code and the code sent
+                    by the bot through the .settings command.
+                </p>
+
             </div>
 
-            <form id="settingsAccessForm">
+        </main>
 
-                <label for="accessNumber" id="accessNumberLabel">
-                    Number:
-                </label>
+        <footer class="access-footer">
+            KING DEMONS MD © 2026 | DEMONS-TECH
+        </footer>
 
-                <input
-                    id="accessNumber"
-                    class="access-input"
-                    type="tel"
-                    inputmode="numeric"
-                    placeholder="WhatsApp number"
-                    required
-                >
+    </section>
 
-                <label for="accessCode" id="accessCodeLabel">
-                    Code:
-                </label>
 
-                <input
-                    id="accessCode"
-                    class="access-input"
-                    type="text"
-                    maxlength="6"
-                    minlength="6"
-                    placeholder="Access code"
-                    required
-                >
-
-                <button
-                    type="submit"
-                    id="verifyAccessButton"
-                    class="access-verify">
-                    Vérifier
-                </button>
-
-                <p id="accessMessage" aria-live="polite"></p>
-
-            </form>
-
-            <p id="accessIntro" class="access-intro">
-                Welcome to KING DEMONS MD Settings.
-                Enter your WhatsApp number and the access
-                code received through the .settings command.
-            </p>
-
-        </div>
-    </main>
-
-    <footer class="access-footer">
-        KING DEMONS MD © 2026 | DEMONS-TECH
-    </footer>
-
-</section>
-
-    <!-- PANEL -->
+    <!-- SECOND SCREEN: ORIGINAL SETTINGS PANEL -->
     <div class="panel-container">
 
         <!-- SIDEBAR -->
         <aside class="sidebar">
 
             <div class="brand">
+
                 <img src="/assets/logo.png" alt="KING DEMONS Logo">
 
                 <div>
                     <h2>KING DEMONS</h2>
                     <span>DEMONS-TECH</span>
                 </div>
+
             </div>
 
             <nav class="navigation">
@@ -146,15 +365,17 @@
 
             <div class="sidebar-footer">
                 <span class="online-dot"></span>
-                KING DEMONS MD V1.0.0
+                KING DEMONS MD
             </div>
 
         </aside>
+
 
         <!-- MAIN CONTENT -->
         <main class="main-content">
 
             <header class="topbar">
+
                 <div>
                     <p class="welcome-label">CONTROL PANEL</p>
                     <h1>Bot Settings</h1>
@@ -163,10 +384,13 @@
                 <a href="/" class="primary-button">
                     Back to Dashboard
                 </a>
+
             </header>
+
 
             <!-- LIVE WHATSAPP CONNECTION STATUS -->
             <section class="settings-container">
+
                 <div class="settings-card">
 
                     <h3>🟢 CONNECTED / 🔴 DEKONEKTE / 🟠 Logout</h3>
@@ -186,7 +410,9 @@
                     </button>
 
                 </div>
+
             </section>
+
 
             <!-- GENERAL SETTINGS -->
             <section class="settings-container">
@@ -243,6 +469,7 @@
 
                 </div>
 
+
                 <!-- OWNER SETTINGS -->
                 <div class="settings-card">
 
@@ -264,6 +491,7 @@
 
                 </div>
 
+
                 <!-- BOT MODE -->
                 <div class="settings-card">
 
@@ -272,12 +500,13 @@
                     <label for="botMode">Select Bot Mode</label>
 
                     <select id="botMode">
-    <option value="public">Public Mode</option>
-    <option value="private">Private Mode</option>
-    <option value="admin-group">Admin Group Mode</option>
-</select>
+                        <option value="public">Public Mode</option>
+                        <option value="private">Private Mode</option>
+                        <option value="admin-group">Admin Group Mode</option>
+                    </select>
 
                 </div>
+
 
                 <!-- AI AUTO REACTION -->
                 <div class="settings-card">
@@ -319,6 +548,7 @@
 
                 </div>
 
+
                 <!-- SYSTEM AND GROUP AUTOMATION -->
                 <div class="settings-card">
 
@@ -349,11 +579,10 @@
                         💖 Status React
                     </label>
 
-                     <label>
+                    <label>
                         <input type="checkbox" id="statusReply">
-                        💌 Status Reply 
+                        💌 Status Reply
                     </label>
-
 
                     <label>
                         <input type="checkbox" id="autoReact">
@@ -400,6 +629,7 @@
                         placeholder="+1849xxxxxxx,+509xxxxxxxx"
                     ></textarea>
 
+
                     <!-- ANTI DELETE -->
                     <h3>🗑️ ANTI-DELETE</h3>
 
@@ -426,6 +656,7 @@
                         <option value="owner">owner</option>
                     </select>
 
+
                     <!-- ANTI BOT -->
                     <h3>👾 ANTI BOT</h3>
 
@@ -443,6 +674,7 @@
                         <option value="delete">Delete</option>
                         <option value="delete-kick">Delete+kick</option>
                     </select>
+
 
                     <!-- GROUP AUTOMATION -->
                     <h3>⚡ GROUP AUTOMATION</h3>
@@ -478,31 +710,192 @@
                 </div>
 
                 <!-- SAVE BUTTON -->
-                <div class="settings-card">
+<div class="settings-card">
+    <button
+        type="button"
+        class="primary-button"
+        id="saveSettings"
+    >
+        💾 Save Settings
+    </button>
 
-                    <button
-                        type="button"
-                        class="primary-button"
-                        id="saveSettings"
-                    >
-                        💾 Save Settings
-                    </button>
+    <p id="settingsMessage" aria-live="polite"></p>
+</div>
 
-                    <p id="settingsMessage" aria-live="polite"></p>
+</section>
 
-                </div>
+<footer class="footer">
+    KING DEMONS MD © 2026 | DEMONS-TECH
+</footer>
 
-            </section>
+</main>
+</div>
 
-            <footer class="footer">
-                KING DEMONS MD © 2026 | DEMONS-TECH
-            </footer>
+<!-- ORIGINAL SETTINGS JAVASCRIPT -->
+<script src="/settings.js"></script>
 
-        </main>
+<!-- ACCESS VERIFICATION -->
+<script>
+(() => {
 
-    </div>
+    const language =
+        document.getElementById('accessLanguage');
 
-    <script src="/settings.js"></script>
+    const form =
+        document.getElementById('settingsAccessForm');
+
+    const numberInput =
+        document.getElementById('accessNumber');
+
+    const codeInput =
+        document.getElementById('accessCode');
+
+    const message =
+        document.getElementById('accessMessage');
+
+    const verifyButton =
+        document.getElementById('verifyAccessButton');
+
+    const connected =
+        document.getElementById('accessConnected');
+
+    const disconnected =
+        document.getElementById('accessDisconnected');
+
+function updateStatus(isConnected) {
+
+    connected.className =
+        'status-choice connected' +
+        (isConnected ? ' selected' : '');
+
+    disconnected.className =
+        'status-choice disconnected' +
+        (!isConnected ? ' selected' : '');
+
+}
+
+function updateLanguage() {
+
+    const selected =
+        translations[language.value] ||
+        translations.en;
+
+    document.documentElement.lang =
+        language.value;
+
+    document.getElementById('accessNumberLabel').textContent =
+        selected.number;
+
+    document.getElementById('accessCodeLabel').textContent =
+        selected.code;
+
+    verifyButton.textContent =
+        selected.verify;
+
+    document.getElementById('accessIntro').textContent =
+        selected.intro;
+
+    localStorage.setItem(
+        'kingDemonsLanguage',
+        language.value
+    );
+
+}
+
+form.addEventListener('submit', async (event) => {
+
+    event.preventDefault();
+
+    const selected =
+        translations[language.value] ||
+        translations.en;
+
+    updateStatus(false);
+
+    message.style.color = '#ffb3b3';
+    message.textContent = selected.wait;
+
+    verifyButton.disabled = true;
+
+    try {
+
+        const response = await fetch('/api/access/redeem', {
+
+            method: 'POST',
+
+            headers: {
+                'Content-Type': 'application/json'
+            },
+
+            credentials: 'same-origin',
+            cache: 'no-store',
+
+            body: JSON.stringify({
+
+                number:
+                    numberInput.value.replace(/\D/g, ''),
+
+                code:
+                    codeInput.value.trim().toUpperCase()
+
+            })
+
+        });
+
+        const data = await response.json();
+
+        if (
+            !response.ok ||
+            !data.success ||
+            !data.authenticated
+        ) {
+
+            updateStatus(false);
+
+            message.style.color = '#ff5252';
+
+            message.textContent =
+                data.message || selected.bad;
+
+            return;
+        }
+
+        updateStatus(true);
+
+        message.style.color = '#00d084';
+
+        message.textContent =
+            data.message || 'Access verified.';
+
+        document.body.classList.add('access-granted');
+
+        window.KING_DEMONS_SETTINGS_AUTHORIZED = true;
+
+        if (
+            typeof window.initializeSettings === 'function'
+        ) {
+
+            window.initializeSettings();
+
+        }
+
+    } catch (error) {
+
+        updateStatus(false);
+
+        message.style.color = '#ff5252';
+        message.textContent = selected.bad;
+
+    } finally {
+
+        verifyButton.disabled = false;
+
+    }
+
+});
+
+})();
+</script>
 
 </body>
 </html>
