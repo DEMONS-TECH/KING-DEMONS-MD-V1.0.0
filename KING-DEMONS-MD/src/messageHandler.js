@@ -6,6 +6,7 @@ const settingsStore = require('./settingsStore');
 const { executeCommand } = require('../commands');
 
 async function messageHandler(sock, message, sessionId = 'default') {
+    try {
         if (!message || !message.message || !message.key) {
             return false;
         }
@@ -23,33 +24,26 @@ async function messageHandler(sock, message, sessionId = 'default') {
         const sender = message.key.participant || jid;
         const isGroup = jid.endsWith('@g.us');
 
-        // Unwrap ephemeral and view-once messages.
         let messageContent = message.message;
 
         while (messageContent) {
             if (messageContent.ephemeralMessage?.message) {
-                messageContent =
-                    messageContent.ephemeralMessage.message;
+                messageContent = messageContent.ephemeralMessage.message;
                 continue;
             }
 
             if (messageContent.viewOnceMessage?.message) {
-                messageContent =
-                    messageContent.viewOnceMessage.message;
+                messageContent = messageContent.viewOnceMessage.message;
                 continue;
             }
 
             if (messageContent.viewOnceMessageV2?.message) {
-                messageContent =
-                    messageContent.viewOnceMessageV2.message;
+                messageContent = messageContent.viewOnceMessageV2.message;
                 continue;
             }
 
-            if (
-                messageContent.documentWithCaptionMessage?.message
-            ) {
-                messageContent =
-                    messageContent.documentWithCaptionMessage.message;
+            if (messageContent.documentWithCaptionMessage?.message) {
+                messageContent = messageContent.documentWithCaptionMessage.message;
                 continue;
             }
 
@@ -71,7 +65,6 @@ async function messageHandler(sock, message, sessionId = 'default') {
             return false;
         }
 
-        // Read saved settings.
         const settings = settingsStore.readSettings(sessionId);
 
         const prefix = settings.prefix || config.PREFIX || '.';
@@ -79,14 +72,11 @@ async function messageHandler(sock, message, sessionId = 'default') {
 
         const trimmedText = text.trim();
 
-        // Only prefixed commands are handled here.
         if (!trimmedText.startsWith(prefix)) {
             return false;
         }
 
-        const commandText = trimmedText
-            .slice(prefix.length)
-            .trim();
+        const commandText = trimmedText.slice(prefix.length).trim();
 
         if (!commandText) {
             return false;
@@ -99,7 +89,6 @@ async function messageHandler(sock, message, sessionId = 'default') {
             return false;
         }
 
-        // Owner verification.
         const ownerNumber = String(
             settings.ownerNumber || config.OWNER_NUMBER || ''
         ).replace(/\D/g, '');
@@ -112,12 +101,10 @@ async function messageHandler(sock, message, sessionId = 'default') {
             Boolean(ownerNumber) &&
             senderNumber === ownerNumber;
 
-        // PRIVATE MODE: owner only.
         if (mode === 'private' && !isOwner) {
             return false;
         }
 
-        // ADMIN GROUP MODE.
         if (mode === 'admin-group' && !isOwner) {
             if (!isGroup) {
                 return false;
@@ -128,18 +115,13 @@ async function messageHandler(sock, message, sessionId = 'default') {
             try {
                 metadata = await sock.groupMetadata(jid);
             } catch (error) {
-                console.error(
-                    '[ADMIN GROUP CHECK]',
-                    error.message
-                );
+                console.error('[ADMIN GROUP CHECK]', error.message);
                 return false;
             }
 
-            const participant =
-                metadata.participants.find(p =>
-                    p.id === sender ||
-                    p.phoneNumber === sender
-                );
+            const participant = metadata.participants.find(p =>
+                p.id === sender || p.phoneNumber === sender
+            );
 
             const isGroupAdmin =
                 participant &&
@@ -170,45 +152,35 @@ async function messageHandler(sock, message, sessionId = 'default') {
             `👑 COMMAND: ${commandName} | FROM: ${sender} | MODE: ${mode}`
         );
 
-// 👹 KING DEMONS COMMAND REACTION
-try {
-    await sock.sendMessage(
-        jid,
-        {
-            react: {
-                text: '👹',
-                key: message.key
-            }
+        // 👹 DEMON REACTION
+        try {
+            await sock.sendMessage(jid, {
+                react: {
+                    text: '👹',
+                    key: message.key
+                }
+            });
+        } catch (error) {
+            console.error('[DEMON REACTION ERROR]', error.message);
         }
-    );
-} catch (error) {
-    console.error(
-        '[DEMON REACTION ERROR]',
-        error.message
-    );
-}
 
         return await executeCommand(context);
 
     } catch (error) {
-        console.error(
-            '❌ Message Handler Error:',
-            error
-        );
+        console.error('❌ Message Handler Error:', error);
 
         try {
-            await sock.sendMessage(
-                message.key.remoteJid,
-                {
-                    text: config.MESSAGES?.ERROR ||
-                        '❌ Yon erè rive pandan kòmand lan.'
-                }
-            );
+            if (message?.key?.remoteJid) {
+                await sock.sendMessage(
+                    message.key.remoteJid,
+                    {
+                        text: config.MESSAGES?.ERROR ||
+                            '❌ Yon erè rive pandan kòmand lan.'
+                    }
+                );
+            }
         } catch (sendError) {
-            console.error(
-                '❌ Error sending message:',
-                sendError
-            );
+            console.error('❌ Error sending message:', sendError);
         }
 
         return false;
