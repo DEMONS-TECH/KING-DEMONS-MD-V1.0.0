@@ -590,10 +590,12 @@ app.get("/control", requireAdmin, (req, res) => {
     );
 });
 
-// SETTINGS PAGE
+// =========================================
+// PUBLIC SETTINGS VERIFICATION PAGE
+// =========================================
+
 app.get(
     ["/setting", "/settings"],
-    requirePanelAccess,
     (req, res) => {
         return res.sendFile(
             path.join(PUBLIC_DIR, "settings.html")
