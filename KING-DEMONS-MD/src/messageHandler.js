@@ -5,8 +5,7 @@ const config = require('../config');
 const settingsStore = require('./settingsStore');
 const { executeCommand } = require('../commands');
 
-async function messageHandler(sock, message) {
-    try {
+async function messageHandler(sock, message, sessionId = 'default') {
         if (!message || !message.message || !message.key) {
             return false;
         }
@@ -73,7 +72,7 @@ async function messageHandler(sock, message) {
         }
 
         // Read saved settings.
-        const settings = settingsStore.readSettings();
+        const settings = settingsStore.readSettings(sessionId);
 
         const prefix = settings.prefix || config.PREFIX || '.';
         const mode = settings.mode || 'public';
