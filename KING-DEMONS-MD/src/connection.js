@@ -330,73 +330,65 @@ async function startConnection(sessionId, phoneNumber) {
             }
         });
 
-        sock.ev.on('messages.upsert', async ({ messages, type }) => {
+   
+sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    console.log(
+        `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages.length}`
+    );
 
-       console.log(
-    `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages.length}`
-);
-            if (type !== 'notify') return;
+    if (type !== 'notify') return;
 
-            const services = session.services;
+    const services = session.services;
 
-            for (const message of messages) {
-                try {
-                    if (!message?.key) continue;
+    for (const message of messages) {
+        try {
+            if (!message?.key) continue;
 
-                    if (message.key.remoteJid === 'status@broadcast') {
-                        const settings = settingsStore.readSettings();
-                        const automation = settings.automation || {};
+            if (message.key.remoteJid === 'status@broadcast') {
+                const settings = settingsStore.readSettings();
+                const automation = settings.automation || {};
 
-                        await statusHandler.handleStatus(sock, message);
-                        await statusService.captureStatus(message);
+                await statusHandler.handleStatus(sock, message);
+                await statusService.captureStatus(message);
 
-                        if (automation.statusSeen === true) {
-                            await sock.readMessages([
-                                message.key
-                            ]).catch(() => {});
-                        }
-
-                        services.aiReactionService.actualiserParametres();
-
-                        if (
-                            automation.statusReact === true ||
-                            settings.autoReaction?.enabled === true
-                        ) {
-                            await services.aiReactionService.reagirAuStatut(
-                                message
-                            );
-                        }
-
-                        await services.statusReplyService.replyToStatus(
-                            message
-                        );
-
-                        continue;
-                    }
-
-                    if (message.key.fromMe) continue;
-
-                    await services.protectionService.processMessage(
-                        message
-                    );
-
-                    await services.automationService.processMessage(
-                        message,
-                        async () => {
-                            await services.autoReactionService.processMessage(
-                                message
-                            );
-
-                     await messageHandler(sock, message, id);
-
-                } catch (error) {
-                    console.error(
-                        `[${id}] MESSAGE ERROR:`,
-                        error
-                    );
+                if (automation.statusSeen === true) {
+                    await sock.readMessages([message.key]).catch(() => {});
                 }
+
+                services.aiReactionService.actualiserParametres();
+
+                if (
+                    automation.statusReact === true ||
+                    settings.autoReaction?.enabled === true
+                ) {
+                    await services.aiReactionService.reagirAuStatut(message);
+                }
+
+                await services.statusReplyService.replyToStatus(message);
+                continue;
             }
-        });
+
+            if (message.key.fromMe) continue;
+
+            await services.protectionService.processMessage(message);
+
+            await services.automationService.processMessage(
+                message,
+                async () => {
+                    await services.autoReactionService.processMessage(message);
+
+                    await messageHandler(sock, message, id);
+                }
+            );
+
+        } catch (error) {
+            console.error(
+                `[${id}] MESSAGE ERROR:`,
+                error
+            );
+        }
+    }
+});
 
         sock.ev.on('call', async (calls) => {
             try {
