@@ -98,11 +98,11 @@ function buildLoginMessage(ownerNumber, accessCode, panelUrl) {
        ✨ *Owner Number*
        ╰───➤ ${ownerNumber}
 
-       🔑 *Password*
+       🔑 *Verification Code*
        ╰───➤ ${accessCode}
 
        🌐 *Web Settings*
-       ╰───➤ ${king-demons-md-v1.up.railway.app/settings}
+       ╰───➤ ${panelUrl}
 
 ╭━━━━━━━━━━━━━━━━━━━━━━╮
    👹 *KEEP SAFE & DON'T SHARE* 👹
