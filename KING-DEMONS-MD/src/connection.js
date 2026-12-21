@@ -29,6 +29,57 @@ function normalizeNumber(number) {
     return String(number || '').replace(/\D/g, '');
 }
 
+// 👑 KING DEMONS MD - ALWAYS ONLINE SYSTEM
+
+function startAlwaysOnline(sock, session) {
+    // Stop old timer if it exists
+    if (session.presenceTimer) {
+        clearInterval(session.presenceTimer);
+    }
+
+    const sendOnlinePresence = async () => {
+        try {
+            const settings = settingsStore.readSettings();
+            const automation = settings.automation || {};
+
+            if (automation.alwaysOnline !== true) return;
+
+            if (!session.connected) return;
+
+            await sock.sendPresenceUpdate('available');
+
+            console.log(
+                `[${session.id}] ALWAYS ONLINE: ACTIVE`
+            );
+        } catch (error) {
+            console.error(
+                `[${session.id}] ALWAYS ONLINE ERROR:`,
+                error.message
+            );
+        }
+    };
+
+    // Activate immediately
+    sendOnlinePresence();
+
+    // Refresh presence every 45 seconds
+    session.presenceTimer = setInterval(
+        sendOnlinePresence,
+        45000
+    );
+
+    if (session.presenceTimer.unref) {
+        session.presenceTimer.unref();
+    }
+}
+
+function stopAlwaysOnline(session) {
+    if (session.presenceTimer) {
+        clearInterval(session.presenceTimer);
+        session.presenceTimer = null;
+    }
+}
+
 function createServices(sock) {
     const autoReactionService =
         AutoReactionService.createInstance();
@@ -150,7 +201,7 @@ async function startConnection(sessionId, phoneNumber) {
             auth: state,
             printQRInTerminal: false,
             browser: ['KING DEMONS MD', 'Chrome', '1.0.0'],
-            markOnlineOnConnect: false,
+            markOnlineOnConnect: true,
             syncFullHistory: false,
             generateHighQualityLinkPreview: false
         });
@@ -172,6 +223,7 @@ async function startConnection(sessionId, phoneNumber) {
 
             if (connection === 'open') {
                 session.connected = true;
+                startAlwaysOnline(sock, session);
                 session.starting = false;
                 session.pairingRequested = false;
                 session.pairingCode = null;
@@ -197,6 +249,7 @@ async function startConnection(sessionId, phoneNumber) {
 
             if (connection === 'close') {
                 session.connected = false;
+                stopAlwaysOnline(session);
                 session.starting = false;
 
                 const statusCode =
