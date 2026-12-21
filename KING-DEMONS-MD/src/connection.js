@@ -383,9 +383,7 @@ async function startConnection(sessionId, phoneNumber) {
                                 message
                             );
 
-                            await messageHandler(sock, message);
-                        }
-                    );
+                     await messageHandler(sock, message, id);
 
                 } catch (error) {
                     console.error(
