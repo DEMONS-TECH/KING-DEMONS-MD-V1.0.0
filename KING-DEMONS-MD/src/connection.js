@@ -182,7 +182,8 @@ async function startConnection(sessionId, phoneNumber) {
         pairingExpiresAt: 0,
         reconnectTimer: null,
         services: null,
-        stopped: false
+        stopped: false,
+        presenceTimer: null,
     };
 
     sessions.set(id, session);
