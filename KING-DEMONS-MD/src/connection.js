@@ -377,7 +377,14 @@ sock.ev.on('messages.upsert', async ({ messages, type }) => {
     console.log(
         `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages.length}`
     );
+console.log("🔥 MESSAGE EVENT DETECTED");
+console.log("📩 TYPE:", type);
+console.log("📦 MESSAGES:", messages?.length);
 
+for (const msg of messages || []) {
+  console.log("👤 FROM:", msg.key?.remoteJid);
+  console.log("💬 MESSAGE:", JSON.stringify(msg.message));
+}
     if (type !== 'notify') return;
 
     const services = session.services;
