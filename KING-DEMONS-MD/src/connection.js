@@ -80,15 +80,15 @@ function stopAlwaysOnline(session) {
     }
 }
 
-function createServices(sock) {
+function createServices(sessionId, sock) {
     const autoReactionService =
-        AutoReactionService.createInstance();
+        AutoReactionService.createInstance(sessionId);
 
     const automationService =
-        AutomationService.createInstance();
+        AutomationService.createInstance(sessionId);
 
     const protectionService =
-        ProtectionService.createInstance();
+        ProtectionService.createInstance(sessionId);
 
     const aiReactionService =
         new AIReactionService({ aiService });
@@ -133,7 +133,7 @@ WhatsApp Automation System.
 ┃ 🤖 Bot: KING DEMONS MD
 ┃ ⚙️ Version: 1.0.0
 ┃ 👨‍💻 Developer: DEMONS-TECH
-┃ 🟢 Status: ONLINE
+┃ 🟢 Status: ALWAYS ONLINE
 ┃ 🔗 Connection: SUCCESSFUL
 ┃ 🛡️ Security: ENABLED
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -250,7 +250,7 @@ async function startConnection(sessionId, phoneNumber) {
         });
 
         session.sock = sock;
-        session.services = createServices(sock);
+        session.services = createServices(id, sock);
 
         sock.ev.on('creds.update', saveCreds);
 
