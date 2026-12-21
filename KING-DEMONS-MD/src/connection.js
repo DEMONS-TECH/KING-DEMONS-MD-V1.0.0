@@ -330,7 +330,9 @@ async function startConnection(sessionId, phoneNumber) {
             }
         });
 
-        sock.ev.on('messages.upsert', async ({ messages, type }) => {
+       console.log(
+    `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages.length}`
+);
             if (type !== 'notify') return;
 
             const services = session.services;
