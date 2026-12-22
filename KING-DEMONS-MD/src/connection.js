@@ -32,7 +32,6 @@ function normalizeNumber(number) {
 // 👑 KING DEMONS MD - ALWAYS ONLINE SYSTEM
 
 function startAlwaysOnline(sock, session) {
-    // Stop old timer if it exists
     if (session.presenceTimer) {
         clearInterval(session.presenceTimer);
     }
@@ -43,7 +42,6 @@ function startAlwaysOnline(sock, session) {
             const automation = settings.automation || {};
 
             if (automation.alwaysOnline !== true) return;
-
             if (!session.connected) return;
 
             await sock.sendPresenceUpdate('available');
@@ -59,10 +57,8 @@ function startAlwaysOnline(sock, session) {
         }
     };
 
-    // Activate immediately
     sendOnlinePresence();
 
-    // Refresh presence every 45 seconds
     session.presenceTimer = setInterval(
         sendOnlinePresence,
         45000
@@ -225,7 +221,7 @@ async function startConnection(sessionId, phoneNumber) {
         reconnectTimer: null,
         services: null,
         stopped: false,
-        presenceTimer: null,
+        presenceTimer: null
     };
 
     sessions.set(id, session);
@@ -372,125 +368,128 @@ async function startConnection(sessionId, phoneNumber) {
             }
         });
 
-   
-sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    console.log(
-        `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages.length}`
-    );
-console.log("🔥 MESSAGE EVENT DETECTED");
-console.log("📩 TYPE:", type);
-console.log("📦 MESSAGES:", messages?.length);
+        // ==========================================
+        // MESSAGE EVENT HANDLER
+        // ==========================================
 
-for (const msg of messages || []) {
-  console.log("👤 FROM:", msg.key?.remoteJid);
-  console.log("💬 MESSAGE:", JSON.stringify(msg.message));
-}
-    if (type !== 'notify') return;
+        sock.ev.on('messages.upsert', async ({ messages, type }) => {
+            console.log(
+                `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages.length}`
+            );
 
-    const services = session.services;
+            console.log('🔥 MESSAGE EVENT DETECTED');
+            console.log('📩 TYPE:', type);
+            console.log('📦 MESSAGES:', messages?.length);
 
-    for (const message of messages) {
-        try {
-            if (!message?.key) continue;
-
-            if (message.key.remoteJid === 'status@broadcast') {
-                const settings = settingsStore.readSettings();
-                const automation = settings.automation || {};
-
-                await statusHandler.handleStatus(sock, message);
-                await statusService.captureStatus(message);
-
-                if (automation.statusSeen === true) {
-                    await sock.readMessages([message.key]).catch(() => {});
-                }
-
-                services.aiReactionService.actualiserParametres();
-
-                if (
-                    automation.statusReact === true ||
-                    settings.autoReaction?.enabled === true
-                ) {
-                    await services.aiReactionService.reagirAuStatut(message);
-                }
-
-                await services.statusReplyService.replyToStatus(message);
-                continue;
+            for (const msg of messages || []) {
+                console.log('👤 FROM:', msg.key?.remoteJid);
+                console.log('💬 MESSAGE:', JSON.stringify(msg.message));
             }
 
-            if (message.key.fromMe) continue;
+            if (type !== 'notify') return;
 
+            const services = session.services;
 
-            // ==========================================
-            // PROTECTION SERVICE
-            // Must never block commands
-            // ==========================================
-
-            try {
-                await services.protectionService.processMessage(message);
-            } catch (error) {
-                console.error(
-                    `[${id}] PROTECTION SERVICE ERROR:`,
-                    error.message
-                );
-            }
-
-            // ==========================================
-            // COMMAND HANDLER
-            // Always execute even if automation fails
-            // ==========================================
-
-            let handlerExecuted = false;
-
-            const executeMessageHandler = async () => {
-                handlerExecuted = true;
-
-                // AUTO REACTION - Isolated
+            for (const message of messages || []) {
                 try {
-                    await services.autoReactionService.processMessage(message);
+                    if (!message?.key) continue;
+
+                    if (message.key.remoteJid === 'status@broadcast') {
+                        const settings = settingsStore.readSettings();
+                        const automation = settings.automation || {};
+
+                        await statusHandler.handleStatus(sock, message);
+                        await statusService.captureStatus(message);
+
+                        if (automation.statusSeen === true) {
+                            await sock.readMessages([message.key]).catch(() => {});
+                        }
+
+                        services.aiReactionService.actualiserParametres();
+
+                        if (
+                            automation.statusReact === true ||
+                            settings.autoReaction?.enabled === true
+                        ) {
+                            await services.aiReactionService.reagirAuStatut(message);
+                        }
+
+                        await services.statusReplyService.replyToStatus(message);
+                        continue;
+                    }
+
+                    if (message.key.fromMe) continue;
+
+                    // ==========================================
+                    // PROTECTION SERVICE
+                    // Must never block commands
+                    // ==========================================
+
+                    try {
+                        await services.protectionService.processMessage(message);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] PROTECTION SERVICE ERROR:`,
+                            error.message
+                        );
+                    }
+
+                    // ==========================================
+                    // COMMAND HANDLER
+                    // Always execute even if automation fails
+                    // ==========================================
+
+                    let handlerExecuted = false;
+
+                    const executeMessageHandler = async () => {
+                        if (handlerExecuted) return;
+
+                        handlerExecuted = true;
+
+                        // AUTO REACTION - Isolated
+                        try {
+                            await services.autoReactionService.processMessage(message);
+                        } catch (error) {
+                            console.error(
+                                `[${id}] AUTO REACTION ERROR:`,
+                                error.message
+                            );
+                        }
+
+                        // MAIN COMMAND HANDLER
+                        await messageHandler(sock, message, id);
+                    };
+
+                    // AUTOMATION SERVICE
+                    try {
+                        await services.automationService.processMessage(
+                            message,
+                            executeMessageHandler
+                        );
+                    } catch (error) {
+                        console.error(
+                            `[${id}] AUTOMATION SERVICE ERROR:`,
+                            error.message
+                        );
+
+                        // Fallback: execute commands if callback was not called
+                        if (!handlerExecuted) {
+                            await executeMessageHandler();
+                        }
+                    }
+
                 } catch (error) {
                     console.error(
-                        `[${id}] AUTO REACTION ERROR:`,
-                        error.message
+                        `[${id}] MESSAGE ERROR:`,
+                        error
                     );
                 }
-
-                // MAIN COMMAND HANDLER
-                await messageHandler(sock, message, id);
-            };
-
-            // AUTOMATION SERVICE
-            try {
-                await services.automationService.processMessage(
-                    message,
-                    executeMessageHandler
-                );
-            } catch (error) {
-                console.error(
-                    `[${id}] AUTOMATION SERVICE ERROR:`,
-                    error.message
-                );
-
-                // Fallback: execute commands if callback was not called
-                if (!handlerExecuted) {
-                    await executeMessageHandler();
-                }
             }
+        });
 
-                async () => {
-                    await services.autoReactionService.processMessage(message);
-
-                    await messageHandler(sock, message, id);
-                }
-            );
-
-        } catch (error) {
-            console.error(
-                `[${id}] MESSAGE ERROR:`,
-                error
-            );
-        }
-    }
-});
+        // ==========================================
+        // ANTI-CALL SYSTEM
+        // ==========================================
 
         sock.ev.on('call', async (calls) => {
             try {
@@ -531,6 +530,10 @@ for (const msg of messages || []) {
         throw error;
     }
 }
+
+// ==========================================
+// RESTORE SAVED WHATSAPP SESSIONS
+// ==========================================
 
 async function restoreSessions() {
     console.log('[SESSION] Restoring saved WhatsApp sessions...');
@@ -599,6 +602,8 @@ async function logoutConnection(sessionId) {
     if (session.reconnectTimer) {
         clearTimeout(session.reconnectTimer);
     }
+
+    stopAlwaysOnline(session);
 
     try {
         await session.sock.logout();
