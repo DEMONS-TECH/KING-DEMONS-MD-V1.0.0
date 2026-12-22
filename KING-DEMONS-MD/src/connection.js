@@ -23,6 +23,9 @@ const StatusReplyService = require('../service/statusReplyService');
 const statusHandler = require('./statusHadler');
 const statusService = require('../service/statusService');
 
+const panelAccessService =
+    require('../service/panelAccessService');
+
 const sessions = new Map();
 
 function normalizeNumber(number) {
@@ -183,6 +186,7 @@ WhatsApp Automation System.
 }
 
 async function startConnection(sessionId, phoneNumber) {
+panelAccessToken: null,
     const number = normalizeNumber(phoneNumber || sessionId);
 
     if (!number || number.length < 8 || number.length > 15) {
@@ -262,6 +266,10 @@ async function startConnection(sessionId, phoneNumber) {
 
             if (connection === 'open') {
                 session.connected = true;
+if (!session.panelAccessToken) {
+    session.panelAccessToken =
+        panelAccessService.beginConnectionSession(id);
+}
                 startAlwaysOnline(sock, session);
                 session.starting = false;
                 session.pairingRequested = false;
