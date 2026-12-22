@@ -11,16 +11,15 @@ const {
 const config = require('../config');
 
 class SessionManager {
-    constructor() {
-        this.basePath = path.resolve(
-            process.env.SESSION_PATH ||
-            config.SESSION_PATH ||
-            path.join(__dirname, '../sessions')
-        );
+constructor() {
+    this.basePath = path.resolve(
+        config.SESSION_PATH ||
+        path.join(__dirname, '../sessions')
+    );
 
-        this.sessions = new Map();
-        this.defaultSessionId = 'default';
-    }
+    this.sessions = new Map();
+    this.defaultSessionId = 'default';
+}
 
     normalizeId(sessionId = this.defaultSessionId) {
         const id = String(sessionId).replace(
