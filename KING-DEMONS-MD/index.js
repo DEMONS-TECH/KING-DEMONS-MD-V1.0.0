@@ -4,16 +4,47 @@
 require('dotenv').config();
 
 const fs = require('fs');
+const path = require('path');
 
 async function startBot() {
     try {
         const config = require('./src/config');
 
-        const sessionPath = config.SESSION_PATH;
+        // Configure writable session storage
+        let sessionPath = config.SESSION_PATH;
 
-        await fs.promises.mkdir(sessionPath, {
-            recursive: true
-        });
+        if (!sessionPath) {
+            sessionPath = path.join(process.cwd(), 'sessions');
+        }
+
+        try {
+            await fs.promises.mkdir(sessionPath, {
+                recursive: true
+            });
+        } catch (error) {
+            if (
+                error.code === 'EACCES' ||
+                error.code === 'EPERM'
+            ) {
+                console.warn(
+                    '[SYSTEM] Session path not writable. Using local storage...'
+                );
+
+                sessionPath = path.join(
+                    process.cwd(),
+                    'sessions'
+                );
+
+                await fs.promises.mkdir(sessionPath, {
+                    recursive: true
+                });
+            } else {
+                throw error;
+            }
+        }
+
+        // Ensure every module uses the same session path
+        config.SESSION_PATH = sessionPath;
 
         console.log('====================================');
         console.log('👑 KING DEMONS MD V1.0.0');
@@ -47,12 +78,14 @@ async function startBot() {
 
         await connection.restoreSessions();
 
-        // Start the Express panel
+        // Start Express panel
         console.log('[SYSTEM] Starting control panel...');
 
         const app = require('./panel/server');
 
-        const PORT = Number(process.env.PORT || config.PORT || 3000);
+        const PORT = Number(
+            process.env.PORT || config.PORT || 3000
+        );
 
         const server = app.listen(PORT, '0.0.0.0', () => {
             console.log('====================================');
