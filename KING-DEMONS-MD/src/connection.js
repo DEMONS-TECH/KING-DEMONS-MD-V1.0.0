@@ -419,10 +419,63 @@ for (const msg of messages || []) {
 
             if (message.key.fromMe) continue;
 
-            await services.protectionService.processMessage(message);
 
-            await services.automationService.processMessage(
-                message,
+            // ==========================================
+            // PROTECTION SERVICE
+            // Must never block commands
+            // ==========================================
+
+            try {
+                await services.protectionService.processMessage(message);
+            } catch (error) {
+                console.error(
+                    `[${id}] PROTECTION SERVICE ERROR:`,
+                    error.message
+                );
+            }
+
+            // ==========================================
+            // COMMAND HANDLER
+            // Always execute even if automation fails
+            // ==========================================
+
+            let handlerExecuted = false;
+
+            const executeMessageHandler = async () => {
+                handlerExecuted = true;
+
+                // AUTO REACTION - Isolated
+                try {
+                    await services.autoReactionService.processMessage(message);
+                } catch (error) {
+                    console.error(
+                        `[${id}] AUTO REACTION ERROR:`,
+                        error.message
+                    );
+                }
+
+                // MAIN COMMAND HANDLER
+                await messageHandler(sock, message, id);
+            };
+
+            // AUTOMATION SERVICE
+            try {
+                await services.automationService.processMessage(
+                    message,
+                    executeMessageHandler
+                );
+            } catch (error) {
+                console.error(
+                    `[${id}] AUTOMATION SERVICE ERROR:`,
+                    error.message
+                );
+
+                // Fallback: execute commands if callback was not called
+                if (!handlerExecuted) {
+                    await executeMessageHandler();
+                }
+            }
+
                 async () => {
                     await services.autoReactionService.processMessage(message);
 
