@@ -432,57 +432,59 @@ async function startConnection(sessionId, phoneNumber) {
 
                     if (message.key.fromMe) continue;
 
-                    // ==========================================
-                    // PROTECTION SERVICE
-                    // Must never block commands
-                    // ==========================================
+// ==========================================
+// MAIN COMMAND HANDLER
+// Kòmand yo gen priyorite sou lòt sèvis yo.
+// ==========================================
 
-                    try {
-                        await services.protectionService.processMessage(message);
-                    } catch (error) {
-                        console.error(
-                            `[${id}] PROTECTION SERVICE ERROR:`,
-                            error.message
-                        );
-                    }
+try {
+    await messageHandler(sock, message, id);
+} catch (error) {
+    console.error(
+        `[${id}] COMMAND HANDLER ERROR:`,
+        error
+    );
+}
 
-                    // ==========================================
-                    // COMMAND HANDLER
-                    // Always execute even if automation fails
-                    // ==========================================
+// ==========================================
+// PROTECTION SERVICE - ISOLATED
+// ==========================================
 
-                    let handlerExecuted = false;
+try {
+    await services.protectionService.processMessage(message);
+} catch (error) {
+    console.error(
+        `[${id}] PROTECTION SERVICE ERROR:`,
+        error.message
+    );
+}
 
-                    const executeMessageHandler = async () => {
-                        if (handlerExecuted) return;
+// ==========================================
+// AUTO REACTION - ISOLATED
+// ==========================================
 
-                        handlerExecuted = true;
+try {
+    await services.autoReactionService.processMessage(message);
+} catch (error) {
+    console.error(
+        `[${id}] AUTO REACTION ERROR:`,
+        error.message
+    );
+}
 
-                        // AUTO REACTION - Isolated
-                        try {
-                            await services.autoReactionService.processMessage(message);
-                        } catch (error) {
-                            console.error(
-                                `[${id}] AUTO REACTION ERROR:`,
-                                error.message
-                            );
-                        }
+// ==========================================
+// AUTOMATION SERVICE - ISOLATED
+// ==========================================
 
-                        // MAIN COMMAND HANDLER
-                        await messageHandler(sock, message, id);
-                    };
+try {
+    await services.automationService.processMessage(message);
+} catch (error) {
+    console.error(
+        `[${id}] AUTOMATION SERVICE ERROR:`,
+        error.message
+    );
+}
 
-                    // AUTOMATION SERVICE
-                    try {
-                        await services.automationService.processMessage(
-                            message,
-                            executeMessageHandler
-                        );
-                    } catch (error) {
-                        console.error(
-                            `[${id}] AUTOMATION SERVICE ERROR:`,
-                            error.message
-                        );
 
                         if (!handlerExecuted) {
                             await executeMessageHandler();
