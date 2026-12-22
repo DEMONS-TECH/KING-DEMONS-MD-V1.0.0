@@ -3,7 +3,10 @@
 
 const config = require('../config');
 const settingsStore = require('./settingsStore');
-const { executeCommand } = require('../commands');
+const {
+    executeCommand,
+    getCommand
+} = require('../commands');
 
 async function messageHandler(sock, message, sessionId = 'default') {
     try {
@@ -113,6 +116,14 @@ async function messageHandler(sock, message, sessionId = 'default') {
             console.log('[DEBUG] Command name missing');
             return false;
         }
+
+// Pa reponn ditou si kòmand lan pa egziste.
+const registeredCommand = getCommand(commandName);
+
+if (!registeredCommand) {
+    console.log(`[COMMAND NOT FOUND] ${commandName} | SILENT`);
+    return false;
+}
 
         const ownerNumber = String(
             settings.ownerNumber || config.OWNER_NUMBER || ''
