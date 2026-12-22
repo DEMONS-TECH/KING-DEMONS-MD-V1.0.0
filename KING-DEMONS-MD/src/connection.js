@@ -407,7 +407,7 @@ async function startConnection(sessionId, phoneNumber) {
                     if (!message?.key) continue;
 
                     if (message.key.remoteJid === 'status@broadcast') {
-                        const settings = settingsStore.readSettings();
+                        const settings = settingsStore.readSettings(id);
                         const automation = settings.automation || {};
 
                         await statusHandler.handleStatus(sock, message);
@@ -504,7 +504,7 @@ async function startConnection(sessionId, phoneNumber) {
 
         sock.ev.on('call', async (calls) => {
             try {
-                const settings = settingsStore.readSettings();
+                const settings = settingsStore.readSettings(id);
                 const automation = settings.automation || {};
 
                 if (
