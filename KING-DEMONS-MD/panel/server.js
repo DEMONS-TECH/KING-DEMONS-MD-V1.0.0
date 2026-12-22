@@ -462,7 +462,13 @@ app.post("/api/access/redeem", async (req, res) => {
         });
 
         req.session.isPanelUser = true;
-        req.session.panelJid = access.jid;
+req.session.panelJid = access.jid;
+
+// Token sekirite pou verifye aksè panel la.
+req.session.panelConnectionSessionId = access.sessionId;
+
+// ID sesyon WhatsApp pou li ak anrejistre bon paramèt yo.
+req.session.panelConnectionId = access.connectionId;
         req.session.panelConnectionSessionId = access.sessionId;
 
         await new Promise((resolve, reject) => {
@@ -767,10 +773,15 @@ app.get("/api/session", (req, res) => {
 // GET SETTINGS
 app.get("/api/settings", requirePanelAccess, (req, res) => {
     try {
+        const sessionId = req.session?.isAdmin === true
+            ? 'default'
+            : req.session.panelConnectionId;
+
         return res.json({
             success: true,
-            settings: panelSettingsService.getSettings()
+            settings: panelSettingsService.getSettings(sessionId)
         });
+
     } catch (error) {
         console.error("[PANEL] Read settings error:", error);
 
@@ -784,8 +795,13 @@ app.get("/api/settings", requirePanelAccess, (req, res) => {
 // SAVE SETTINGS
 app.post("/api/settings", requirePanelAccess, (req, res) => {
     try {
+        const sessionId = req.session?.isAdmin === true
+            ? 'default'
+            : req.session.panelConnectionId;
+
         const result = panelSettingsService.saveSettings(
-            req.body || {}
+            req.body || {},
+            sessionId
         );
 
         if (!result.success) {
