@@ -26,25 +26,21 @@ function getPhoneNumber(jid) {
 }
 
 function getPanelUrl() {
-    let baseUrl = process.env.PANEL_URL;
+    let panelUrl =
+        process.env.PANEL_URL_SETTINGS ||
+        process.env.PANEL_URL;
 
-    // Railway ka bay domèn piblik la otomatikman.
-    if (!baseUrl && process.env.RAILWAY_PUBLIC_DOMAIN) {
-        baseUrl = `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`;
+    if (!panelUrl) {
+        return 'SETTINGS URL NOT CONFIGURED';
     }
 
-    if (!baseUrl) {
-        return 'URL RAILWAY POKO KONFIGIRE';
+    panelUrl = panelUrl.trim().replace(/\/+$/, '');
+
+    if (panelUrl.endsWith('/settings')) {
+        return panelUrl;
     }
 
-    baseUrl = baseUrl.trim().replace(/\/+$/, '');
-
-    // Evite ajoute /settings de fwa.
-    if (baseUrl.endsWith('/settings')) {
-        return baseUrl;
-    }
-
-    return `${baseUrl}/settings`;
+    return `${panelUrl}/settings`;
 }
 
 function buildSettingsMessage(settings, userName, userNumber) {
