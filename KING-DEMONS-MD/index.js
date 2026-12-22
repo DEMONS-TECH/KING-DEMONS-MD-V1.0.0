@@ -1,50 +1,112 @@
-
 'use strict';
 
 require('dotenv').config();
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+
+async function ensureWritableDirectory(directory) {
+    await fs.promises.mkdir(directory, {
+        recursive: true
+    });
+
+    const testFile = path.join(
+        directory,
+        `.write-test-${process.pid}-${Date.now()}`
+    );
+
+    await fs.promises.writeFile(testFile, 'test', {
+        flag: 'wx'
+    });
+
+    await fs.promises.unlink(testFile);
+}
+
+async function getWritableDirectory(preferred, fallback, label) {
+    const candidates = [...new Set([
+        preferred,
+        fallback
+    ].filter(Boolean).map(item => path.resolve(item)))];
+
+    for (const directory of candidates) {
+        try {
+            await ensureWritableDirectory(directory);
+
+            console.log(`[STORAGE] ${label}: ${directory}`);
+
+            return directory;
+        } catch (error) {
+            console.warn(
+                `[STORAGE] Cannot use ${directory}: ${error.code || error.message}`
+            );
+        }
+    }
+
+    throw new Error(
+        `Pa kapab jwenn yon depo aksesib pou ${label}.`
+    );
+}
 
 async function startBot() {
     try {
         const config = require('./src/config');
 
-        // Configure writable session storage
-        let sessionPath = config.SESSION_PATH;
-
-        if (!sessionPath) {
-            sessionPath = path.join(process.cwd(), 'sessions');
-        }
+        // Find a writable fallback storage root
+        let dataRoot = path.join(process.cwd(), 'data');
 
         try {
-            await fs.promises.mkdir(sessionPath, {
-                recursive: true
-            });
+            await ensureWritableDirectory(dataRoot);
         } catch (error) {
-            if (
-                error.code === 'EACCES' ||
-                error.code === 'EPERM'
-            ) {
-                console.warn(
-                    '[SYSTEM] Session path not writable. Using local storage...'
-                );
+            dataRoot = path.join(
+                os.tmpdir(),
+                'king-demons-md-data'
+            );
 
-                sessionPath = path.join(
-                    process.cwd(),
-                    'sessions'
-                );
-
-                await fs.promises.mkdir(sessionPath, {
-                    recursive: true
-                });
-            } else {
-                throw error;
-            }
+            await ensureWritableDirectory(dataRoot);
         }
 
-        // Ensure every module uses the same session path
+        // WhatsApp sessions
+        const sessionPath = await getWritableDirectory(
+            config.SESSION_PATH,
+            path.join(dataRoot, 'sessions'),
+            'WhatsApp sessions'
+        );
+
+        // Panel settings, warnings and access records
+        const panelDataPath = await getWritableDirectory(
+            process.env.PANEL_DATA_DIR,
+            path.join(dataRoot, 'panel'),
+            'Panel data'
+        );
+
+        // Database storage
+        const preferredDatabase = process.env.DATABASE_PATH ||
+            path.join(dataRoot, 'king-demons.db');
+
+        let databasePath = path.resolve(preferredDatabase);
+
+        try {
+            await ensureWritableDirectory(
+                path.dirname(databasePath)
+            );
+        } catch (error) {
+            databasePath = path.join(
+                dataRoot,
+                'king-demons.db'
+            );
+
+            await ensureWritableDirectory(dataRoot);
+        }
+
+        // IMPORTANT:
+        // Update BOTH config and environment variables.
+        // Other services read process.env directly.
         config.SESSION_PATH = sessionPath;
+
+        process.env.SESSION_PATH = sessionPath;
+        process.env.PANEL_DATA_DIR = panelDataPath;
+        process.env.DATABASE_PATH = databasePath;
 
         console.log('====================================');
         console.log('👑 KING DEMONS MD V1.0.0');
@@ -92,6 +154,7 @@ async function startBot() {
             console.log('👑 KING DEMONS MD ONLINE');
             console.log(`[PANEL] Port: ${PORT}`);
             console.log(`[SESSION] Storage: ${sessionPath}`);
+            console.log(`[PANEL DATA] Storage: ${panelDataPath}`);
             console.log('====================================');
         });
 
