@@ -1,4 +1,3 @@
-
 'use strict';
 
 const fs = require('fs');
@@ -14,8 +13,8 @@ const ACCESS_FILE = path.join(DATA_DIR, 'panel-access.json');
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 6;
 
-// ID sesyon WhatsApp ki aktif kounye a.
-let activeConnectionSessionId = null;
+// Chak nimewo WhatsApp ap gen pwòp token sesyon pa li.
+const activeSessions = new Map();
 
 function ensureDataDirectory() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -79,6 +78,16 @@ function normalizeJid(jid) {
     return value;
 }
 
+function normalizeSessionId(sessionId) {
+    const id = String(sessionId || '').trim();
+
+    if (!id || id.length > 150) {
+        throw new Error('ID sesyon WhatsApp la pa valab.');
+    }
+
+    return id;
+}
+
 function generateCode() {
     let code = '';
 
@@ -92,61 +101,81 @@ function generateCode() {
 }
 
 /**
- * Rele lè WhatsApp konekte avèk siksè.
- * Kreye yon nouvo ID sesyon epi anile ansyen kòd yo.
+ * Kòmanse oswa renouvle sesyon aksè yon nimewo WhatsApp.
+ * Sa pa efase kòd lòt nimewo yo.
  */
-function beginConnectionSession() {
-    activeConnectionSessionId = crypto
-        .randomBytes(32)
-        .toString('hex');
+function beginConnectionSession(connectionId) {
+    const id = normalizeSessionId(connectionId);
 
-    // Tout kòd ansyen sesyon an vin pa valab.
-    writeRecords([]);
+    const token = crypto.randomBytes(32).toString('hex');
 
-    console.log('[PANEL ACCESS] New WhatsApp session started.');
+    activeSessions.set(id, token);
 
-    return activeConnectionSessionId;
+    // Retire sèlman ansyen kòd nimewo sa a.
+    const records = readRecords().filter(
+        record => record.connectionId !== id
+    );
+
+    writeRecords(records);
+
+    console.log(`[PANEL ACCESS] Session started: ${id}`);
+
+    return token;
 }
 
 /**
- * Rele lè WhatsApp dekonekte.
- * Anile tout kòd ki te kreye nan sesyon sa a.
+ * Anile sesyon yon sèl nimewo WhatsApp.
  */
-function invalidateConnectionSession() {
-    activeConnectionSessionId = null;
+function invalidateConnectionSession(connectionId) {
+    const id = normalizeSessionId(connectionId);
 
-    writeRecords([]);
+    activeSessions.delete(id);
 
-    console.log('[PANEL ACCESS] WhatsApp session invalidated.');
+    const records = readRecords().filter(
+        record => record.connectionId !== id
+    );
+
+    writeRecords(records);
+
+    console.log(`[PANEL ACCESS] Session invalidated: ${id}`);
+
+    return true;
 }
 
 /**
- * Verifye si yon sesyon panel toujou koresponn
- * ak sesyon WhatsApp ki aktif la.
+ * Verifye si token sesyon an toujou aktif.
  */
-function isSessionActive(sessionId) {
-    return Boolean(
-        sessionId &&
-        activeConnectionSessionId &&
-        sessionId === activeConnectionSessionId
+function isSessionActive(sessionToken) {
+    if (!sessionToken) return false;
+
+    return Array.from(activeSessions.values()).some(
+        token => token === sessionToken
     );
 }
 
 /**
- * Kreye yon kòd inik pou yon itilizatè.
+ * Kreye yon kòd aksè pou nimewo WhatsApp ki mande a.
  */
-function createAccessCode(jid) {
-    if (!activeConnectionSessionId) {
-        throw new Error('Bot la pa konekte ak WhatsApp.');
-    }
-
+function createAccessCode(jid, connectionId) {
+    const id = normalizeSessionId(connectionId);
     const userJid = normalizeJid(jid);
+
+    const sessionToken = activeSessions.get(id);
+
+    if (!sessionToken) {
+        throw new Error(
+            'Sesyon WhatsApp sa a poko aktive pou Settings.'
+        );
+    }
 
     let records = readRecords();
 
-    // Yon sèl kòd aktif pou chak itilizatè.
-    records = records.filter(
-        record => record.jid !== userJid
+    // Yon sèl kòd aktif pou menm itilizatè a nan menm bot la.
+    records = records.filter(record =>
+        !(
+            record.connectionId === id &&
+            record.jid === userJid
+        )
     );
 
     let code;
@@ -168,7 +197,8 @@ function createAccessCode(jid) {
     records.push({
         codeHash,
         jid: userJid,
-        sessionId: activeConnectionSessionId,
+        connectionId: id,
+        sessionId: sessionToken,
         createdAt: Date.now()
     });
 
@@ -177,7 +207,8 @@ function createAccessCode(jid) {
     return {
         code,
         jid: userJid,
-        sessionId: activeConnectionSessionId
+        connectionId: id,
+        sessionId: sessionToken
     };
 }
 
@@ -185,8 +216,6 @@ function createAccessCode(jid) {
  * Verifye kòd la epi itilize li yon sèl fwa.
  */
 function redeemAccessCode(inputCode) {
-    if (!activeConnectionSessionId) return null;
-
     if (
         typeof inputCode !== 'string' ||
         !/^[A-HJ-NP-Z2-9]{6}$/i.test(inputCode.trim())
@@ -203,8 +232,9 @@ function redeemAccessCode(inputCode) {
 
     const index = records.findIndex(record => {
         if (
-            record.sessionId !== activeConnectionSessionId ||
-            typeof record.codeHash !== 'string'
+            typeof record.codeHash !== 'string' ||
+            !record.sessionId ||
+            !isSessionActive(record.sessionId)
         ) {
             return false;
         }
@@ -216,7 +246,10 @@ function redeemAccessCode(inputCode) {
 
         return (
             storedHash.length === suppliedHash.length &&
-            crypto.timingSafeEqual(storedHash, suppliedHash)
+            crypto.timingSafeEqual(
+                storedHash,
+                suppliedHash
+            )
         );
     });
 
@@ -224,21 +257,26 @@ function redeemAccessCode(inputCode) {
 
     const record = records[index];
 
-    // Kòd la pa kapab sèvi yon dezyèm fwa.
+    // Kòd la pa kapab itilize de fwa.
     records.splice(index, 1);
     writeRecords(records);
 
     return {
         jid: record.jid,
+        connectionId: record.connectionId,
         sessionId: record.sessionId
     };
 }
 
-function revokeUserCodes(jid) {
+function revokeUserCodes(jid, connectionId) {
     const userJid = normalizeJid(jid);
+    const id = normalizeSessionId(connectionId);
 
-    const records = readRecords().filter(
-        record => record.jid !== userJid
+    const records = readRecords().filter(record =>
+        !(
+            record.jid === userJid &&
+            record.connectionId === id
+        )
     );
 
     writeRecords(records);
