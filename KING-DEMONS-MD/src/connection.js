@@ -41,7 +41,7 @@ function startAlwaysOnline(sock, session) {
 
     const sendOnlinePresence = async () => {
         try {
-            const settings = settingsStore.readSettings();
+            const settings = settingsStore.readSettings(session.id);
             const automation = settings.automation || {};
 
             if (automation.alwaysOnline !== true) return;
@@ -282,7 +282,7 @@ async function startConnection(sessionId, phoneNumber) {
                 await sendActivationMessage(sock, number);
 
                 try {
-                    const settings = settingsStore.readSettings();
+                    const settings = settingsStore.readSettings(id);
                     const automation = settings.automation || {};
 
                     if (automation.alwaysOnline === true) {
