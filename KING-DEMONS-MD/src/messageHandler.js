@@ -7,17 +7,23 @@ const { executeCommand } = require('../commands');
 
 async function messageHandler(sock, message, sessionId = 'default') {
     try {
+        console.log('[DEBUG HANDLER] MESSAGE RECEIVED');
+        console.log('[DEBUG SESSION]', sessionId);
+
         if (!message || !message.message || !message.key) {
+            console.log('[DEBUG] Invalid message structure');
             return false;
         }
 
         const jid = message.key.remoteJid;
 
         if (!jid || jid === 'status@broadcast') {
+            console.log('[DEBUG] Invalid JID or status message');
             return false;
         }
 
         if (message.key.fromMe) {
+            console.log('[DEBUG] Own message ignored');
             return false;
         }
 
@@ -62,23 +68,41 @@ async function messageHandler(sock, message, sessionId = 'default') {
             '';
 
         if (typeof text !== 'string' || !text.trim()) {
+            console.log('[DEBUG] Message has no readable text');
             return false;
         }
-
-        const settings = settingsStore.readSettings(sessionId);
-
-        const prefix = settings.prefix || config.PREFIX || '.';
-        const mode = settings.mode || 'public';
 
         const trimmedText = text.trim();
 
+        console.log('[DEBUG TEXT]', trimmedText);
+        console.log('[DEBUG SENDER]', sender);
+        console.log('[DEBUG JID]', jid);
+
+        const settings = settingsStore.readSettings(sessionId);
+
+        const prefix = String(
+            settings.prefix || config.PREFIX || '.'
+        );
+
+        const mode = settings.mode || 'public';
+
+        console.log('[DEBUG SETTINGS]', {
+            sessionId,
+            prefix,
+            mode
+        });
+
         if (!trimmedText.startsWith(prefix)) {
+            console.log('[DEBUG] Message does not start with prefix');
             return false;
         }
 
-        const commandText = trimmedText.slice(prefix.length).trim();
+        const commandText = trimmedText
+            .slice(prefix.length)
+            .trim();
 
         if (!commandText) {
+            console.log('[DEBUG] Empty command');
             return false;
         }
 
@@ -86,6 +110,7 @@ async function messageHandler(sock, message, sessionId = 'default') {
         const commandName = args.shift()?.toLowerCase();
 
         if (!commandName) {
+            console.log('[DEBUG] Command name missing');
             return false;
         }
 
@@ -101,12 +126,20 @@ async function messageHandler(sock, message, sessionId = 'default') {
             Boolean(ownerNumber) &&
             senderNumber === ownerNumber;
 
+        console.log('[DEBUG OWNER CHECK]', {
+            ownerNumber: ownerNumber ? 'CONFIGURED' : 'NOT CONFIGURED',
+            isOwner,
+            senderNumber
+        });
+
         if (mode === 'private' && !isOwner) {
+            console.log('[DEBUG BLOCKED] Private mode');
             return false;
         }
 
         if (mode === 'admin-group' && !isOwner) {
             if (!isGroup) {
+                console.log('[DEBUG BLOCKED] Admin-group mode requires a group');
                 return false;
             }
 
@@ -131,6 +164,7 @@ async function messageHandler(sock, message, sessionId = 'default') {
                 );
 
             if (!isGroupAdmin) {
+                console.log('[DEBUG BLOCKED] Sender is not group admin');
                 return false;
             }
         }
@@ -153,7 +187,6 @@ async function messageHandler(sock, message, sessionId = 'default') {
             `👑 COMMAND: ${commandName} | FROM: ${sender} | MODE: ${mode}`
         );
 
-        // 👹 DEMON REACTION
         try {
             await sock.sendMessage(jid, {
                 react: {
@@ -165,7 +198,13 @@ async function messageHandler(sock, message, sessionId = 'default') {
             console.error('[DEMON REACTION ERROR]', error.message);
         }
 
-        return await executeCommand(context);
+        console.log('[DEBUG] Executing command:', commandName);
+
+        const result = await executeCommand(context);
+
+        console.log('[DEBUG] Command completed:', commandName);
+
+        return result;
 
     } catch (error) {
         console.error('❌ Message Handler Error:', error);
@@ -181,7 +220,10 @@ async function messageHandler(sock, message, sessionId = 'default') {
                 );
             }
         } catch (sendError) {
-            console.error('❌ Error sending message:', sendError);
+            console.error(
+                '❌ Error sending message:',
+                sendError
+            );
         }
 
         return false;
