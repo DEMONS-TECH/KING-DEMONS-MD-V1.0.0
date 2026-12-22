@@ -140,6 +140,7 @@ async function messageHandler(sock, message, sessionId = 'default') {
             message,
             jid,
             sender,
+            sessionId,
             isGroup,
             text: trimmedText,
             commandName,
