@@ -124,7 +124,7 @@ async function sendSettings(context) {
         return;
     }
 
-    const settings = settingsStore.readSettings();
+    const settings = settingsStore.readSettings(sessionId);
     const userName = pushName || 'User';
     const userNumber = getPhoneNumber(sender);
 
