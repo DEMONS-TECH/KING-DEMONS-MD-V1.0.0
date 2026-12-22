@@ -186,7 +186,6 @@ WhatsApp Automation System.
 }
 
 async function startConnection(sessionId, phoneNumber) {
-panelAccessToken: null,
     const number = normalizeNumber(phoneNumber || sessionId);
 
     if (!number || number.length < 8 || number.length > 15) {
@@ -219,6 +218,7 @@ panelAccessToken: null,
         sock: null,
         starting: true,
         connected: false,
+        panelAccessToken: null,
         pairingRequested: false,
         pairingCode: null,
         pairingExpiresAt: 0,
@@ -266,10 +266,12 @@ panelAccessToken: null,
 
             if (connection === 'open') {
                 session.connected = true;
-if (!session.panelAccessToken) {
-    session.panelAccessToken =
-        panelAccessService.beginConnectionSession(id);
-}
+
+                if (!session.panelAccessToken) {
+                    session.panelAccessToken =
+                        panelAccessService.beginConnectionSession(id);
+                }
+
                 startAlwaysOnline(sock, session);
                 session.starting = false;
                 session.pairingRequested = false;
@@ -325,6 +327,8 @@ if (!session.panelAccessToken) {
                         });
                     }, 5000);
                 } else {
+                    panelAccessService.invalidateConnectionSession(id);
+
                     sessions.delete(id);
                     sessionManager.removeSession(id);
 
@@ -480,7 +484,6 @@ if (!session.panelAccessToken) {
                             error.message
                         );
 
-                        // Fallback: execute commands if callback was not called
                         if (!handlerExecuted) {
                             await executeMessageHandler();
                         }
@@ -616,6 +619,8 @@ async function logoutConnection(sessionId) {
     try {
         await session.sock.logout();
     } finally {
+        panelAccessService.invalidateConnectionSession(id);
+
         sessions.delete(id);
         sessionManager.removeSession(id);
     }
