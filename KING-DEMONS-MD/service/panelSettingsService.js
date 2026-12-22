@@ -60,15 +60,15 @@ function validateSettings(settings) {
    READ SETTINGS
 ========================================= */
 
-function getSettings() {
-    return settingsStore.readSettings();
+function getSettings(sessionId = 'default') {
+    return settingsStore.readSettings(sessionId);
 }
 
 /* =========================================
    SAVE SETTINGS
 ========================================= */
 
-function saveSettings(body = {}) {
+function saveSettings(body = {}, sessionId = 'default') {
     if (!isObject(body)) {
         return {
             success: false,
@@ -77,7 +77,7 @@ function saveSettings(body = {}) {
         };
     }
 
-    const current = settingsStore.readSettings();
+    const current = settingsStore.readSettings(sessionId);
 
     const automationInput = isObject(body.automation)
         ? body.automation
@@ -220,7 +220,10 @@ function saveSettings(body = {}) {
     }
 
     try {
-        const savedSettings = settingsStore.writeSettings(cleanSettings);
+        const savedSettings = settingsStore.writeSettings(
+    cleanSettings,
+    sessionId
+);
 
         return {
             success: true,
