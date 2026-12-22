@@ -108,7 +108,14 @@ function buildLoginMessage(ownerNumber, accessCode, panelUrl) {
 }
 
 async function sendSettings(context) {
-    const { sock, jid, sender, pushName, isGroup } = context;
+            const {
+            sock,
+            jid,
+            sender,
+            pushName,
+            isGroup,
+            sessionId
+        } = context;
 
     if (isGroup) {
         await sock.sendMessage(jid, {
@@ -142,7 +149,10 @@ async function sendSettings(context) {
     }
 
     // Jenere kòd aksè a avèk sèvis ki deja nan pwojè a.
-    const access = panelAccessService.createAccessCode(sender);
+    const access = panelAccessService.createAccessCode(
+    sender,
+    sessionId
+);
 
     const ownerNumber =
         settings.ownerNumber ||
