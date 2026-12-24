@@ -384,19 +384,11 @@ async function startConnection(sessionId, phoneNumber) {
         // MESSAGE EVENT HANDLER
         // ==========================================
 
+   
         sock.ev.on('messages.upsert', async ({ messages, type }) => {
             console.log(
-                `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages.length}`
+                `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages?.length || 0}`
             );
-
-            console.log('🔥 MESSAGE EVENT DETECTED');
-            console.log('📩 TYPE:', type);
-            console.log('📦 MESSAGES:', messages?.length);
-
-            for (const msg of messages || []) {
-                console.log('👤 FROM:', msg.key?.remoteJid);
-                console.log('💬 MESSAGE:', JSON.stringify(msg.message));
-            }
 
             if (type !== 'notify') return;
 
@@ -406,6 +398,7 @@ async function startConnection(sessionId, phoneNumber) {
                 try {
                     if (!message?.key) continue;
 
+                    // STATUS HANDLER
                     if (message.key.remoteJid === 'status@broadcast') {
                         const settings = settingsStore.readSettings(id);
                         const automation = settings.automation || {};
@@ -432,63 +425,44 @@ async function startConnection(sessionId, phoneNumber) {
 
                     if (message.key.fromMe) continue;
 
-// ==========================================
-// MAIN COMMAND HANDLER
-// Kòmand yo gen priyorite sou lòt sèvis yo.
-// ==========================================
+                    // COMMAND HANDLER - FIRST
+                    try {
+                        await messageHandler(sock, message, id);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] COMMAND HANDLER ERROR:`,
+                            error
+                        );
+                    }
 
-try {
-    await messageHandler(sock, message, id);
-} catch (error) {
-    console.error(
-        `[${id}] COMMAND HANDLER ERROR:`,
-        error
-    );
-}
+                    // PROTECTION SERVICE
+                    try {
+                        await services.protectionService.processMessage(message);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] PROTECTION SERVICE ERROR:`,
+                            error.message
+                        );
+                    }
 
-// ==========================================
-// PROTECTION SERVICE - ISOLATED
-// ==========================================
+                    // AUTO REACTION
+                    try {
+                        await services.autoReactionService.processMessage(message);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] AUTO REACTION ERROR:`,
+                            error.message
+                        );
+                    }
 
-try {
-    await services.protectionService.processMessage(message);
-} catch (error) {
-    console.error(
-        `[${id}] PROTECTION SERVICE ERROR:`,
-        error.message
-    );
-}
-
-// ==========================================
-// AUTO REACTION - ISOLATED
-// ==========================================
-
-try {
-    await services.autoReactionService.processMessage(message);
-} catch (error) {
-    console.error(
-        `[${id}] AUTO REACTION ERROR:`,
-        error.message
-    );
-}
-
-// ==========================================
-// AUTOMATION SERVICE - ISOLATED
-// ==========================================
-
-try {
-    await services.automationService.processMessage(message);
-} catch (error) {
-    console.error(
-        `[${id}] AUTOMATION SERVICE ERROR:`,
-        error.message
-    );
-}
-
-
-                        if (!handlerExecuted) {
-                            await executeMessageHandler();
-                        }
+                    // AUTOMATION SERVICE
+                    try {
+                        await services.automationService.processMessage(message);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] AUTOMATION SERVICE ERROR:`,
+                            error.message
+                        );
                     }
 
                 } catch (error) {
