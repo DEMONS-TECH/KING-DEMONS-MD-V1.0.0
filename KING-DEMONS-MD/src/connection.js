@@ -202,6 +202,10 @@ WhatsApp Automation System.
 async function startConnection(sessionId, phoneNumber) {
     const number = normalizeNumber(phoneNumber || sessionId);
 
+console.log('[PAIRING DEBUG] Original:', phoneNumber);
+console.log('[PAIRING DEBUG] Normalized:', number);
+console.log('[PAIRING DEBUG] Length:', number.length);
+
     if (!number || number.length < 8 || number.length > 15) {
         throw new Error('Nimewo WhatsApp la pa valab.');
     }
