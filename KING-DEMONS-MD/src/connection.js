@@ -576,7 +576,7 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                     }
 
                     // Ignore messages sent by the bot itself.
-                    if (message.key.fromMe) continue;
+                    
 
                     // ==================================
                     // COMMAND HANDLER - FIRST
