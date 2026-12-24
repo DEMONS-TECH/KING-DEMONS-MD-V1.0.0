@@ -20,19 +20,15 @@ constructor() {
     this.sessions = new Map();
     this.defaultSessionId = 'default';
 }
+normalizeId(sessionId = this.defaultSessionId) {
+    const id = String(sessionId).trim();
 
-    normalizeId(sessionId = this.defaultSessionId) {
-        const id = String(sessionId).replace(
-            /[^a-zA-Z0-9_-]/g,
-            ''
-        );
-
-        if (!id) {
-            throw new Error('Session ID pa valab.');
-        }
-
-        return id;
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+        throw new Error('Session ID pa valab.');
     }
+
+    return id;
+}
 
     async initialize() {
         await fs.promises.mkdir(this.basePath, {
