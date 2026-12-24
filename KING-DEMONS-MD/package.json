@@ -6,19 +6,20 @@
   "type": "commonjs",
   "author": "DEMONS-TECH",
   "license": "MIT",
+
   "engines": {
     "node": ">=20.0.0",
     "npm": ">=10.0.0"
   },
-  
-"scripts": {
-  "start": "node index.js",
-  "start:bot": "node index.js",
-  "start:panel": "node panel/server.js",
-  "dev": "nodemon index.js",
-  "dev:panel": "nodemon panel/server.js",
-  "install:all": "npm install"
-},
+
+  "scripts": {
+    "start": "node index.js",
+    "start:bot": "node index.js",
+    "start:panel": "node panel/server.js",
+    "dev": "nodemon index.js",
+    "dev:panel": "nodemon panel/server.js",
+    "install:all": "npm install"
+  },
 
   "dependencies": {
     "@hapi/boom": "^10.0.1",
@@ -53,6 +54,7 @@
     "wa-sticker-formatter": "^4.4.4",
     "yt-search": "^2.12.1"
   },
+
   "devDependencies": {
     "nodemon": "^3.1.7"
   }
