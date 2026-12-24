@@ -25,10 +25,6 @@ async function messageHandler(sock, message, sessionId = 'default') {
             return false;
         }
 
-        if (message.key.fromMe) {
-            console.log('[DEBUG] Own message ignored');
-            return false;
-        }
 
         const sender = message.key.participant || jid;
         const isGroup = jid.endsWith('@g.us');
