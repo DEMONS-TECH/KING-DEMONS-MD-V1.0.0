@@ -32,7 +32,9 @@ function normalizeNumber(number) {
     return String(number || '').replace(/\D/g, '');
 }
 
+// ==========================================
 // 👑 KING DEMONS MD - ALWAYS ONLINE SYSTEM
+// ==========================================
 
 function startAlwaysOnline(sock, session) {
     if (session.presenceTimer) {
@@ -79,6 +81,10 @@ function stopAlwaysOnline(session) {
     }
 }
 
+// ==========================================
+// SERVICES
+// ==========================================
+
 function createServices(sessionId, sock) {
     const autoReactionService =
         AutoReactionService.createInstance(sessionId);
@@ -109,6 +115,10 @@ function createServices(sessionId, sock) {
         statusReplyService
     };
 }
+
+// ==========================================
+// ACTIVATION MESSAGE
+// ==========================================
 
 async function sendActivationMessage(sock, phoneNumber) {
     const number = normalizeNumber(phoneNumber);
@@ -185,6 +195,10 @@ WhatsApp Automation System.
     }
 }
 
+// ==========================================
+// CONNECTION SYSTEM
+// ==========================================
+
 async function startConnection(sessionId, phoneNumber) {
     const number = normalizeNumber(phoneNumber || sessionId);
 
@@ -222,6 +236,7 @@ async function startConnection(sessionId, phoneNumber) {
         pairingRequested: false,
         pairingCode: null,
         pairingExpiresAt: 0,
+        pairingTimer: null,
         reconnectTimer: null,
         services: null,
         stopped: false,
@@ -254,18 +269,138 @@ async function startConnection(sessionId, phoneNumber) {
 
         sock.ev.on('creds.update', saveCreds);
 
+        // ==========================================
+        // CONNECTION UPDATE
+        // ==========================================
+
         sock.ev.on('connection.update', async (update) => {
             const {
                 connection,
                 lastDisconnect
             } = update;
 
+            if (session.stopped || sessions.get(id) !== session) {
+                return;
+            }
+
             if (connection === 'connecting') {
                 console.log(`[${id}] Connecting...`);
             }
 
+            // ======================================
+            // PAIRING CODE SYSTEM
+            // ======================================
+
+            if (
+                connection === 'connecting' &&
+                state.creds.registered !== true &&
+                !session.pairingRequested
+            ) {
+                // Only one pairing request per socket.
+                session.pairingRequested = true;
+
+                console.log(
+                    `[${id}] Preparing WhatsApp Pairing Code...`
+                );
+
+                try {
+                    // Wait for the socket to initialize.
+                    await new Promise(resolve =>
+                        setTimeout(resolve, 2000)
+                    );
+
+                    // Verify that this socket is still active.
+                    if (
+                        session.stopped ||
+                        sessions.get(id) !== session ||
+                        session.sock !== sock ||
+                        session.connected ||
+                        state.creds.registered === true
+                    ) {
+                        return;
+                    }
+
+                    console.log(
+                        `[${id}] Requesting WhatsApp Pairing Code...`
+                    );
+
+                    const code =
+                        await sock.requestPairingCode(number);
+
+                    if (
+                        session.stopped ||
+                        sessions.get(id) !== session ||
+                        session.sock !== sock
+                    ) {
+                        return;
+                    }
+
+                    if (!code) {
+                        throw new Error(
+                            'WhatsApp did not return a pairing code.'
+                        );
+                    }
+
+                    console.log('================================');
+                    console.log(`👑 KING DEMONS MD`);
+                    console.log(`PAIRING CODE - ${id}`);
+                    console.log(code);
+                    console.log('================================');
+
+                    session.pairingCode = code;
+                    session.pairingExpiresAt =
+                        Date.now() + 60000;
+
+                    if (session.pairingTimer) {
+                        clearTimeout(session.pairingTimer);
+                    }
+
+                    session.pairingTimer = setTimeout(() => {
+                        if (session.pairingCode === code) {
+                            session.pairingCode = null;
+                            session.pairingExpiresAt = 0;
+
+                            console.log(
+                                `[${id}] Pairing code display expired.`
+                            );
+                        }
+                    }, 60000);
+
+                    if (session.pairingTimer.unref) {
+                        session.pairingTimer.unref();
+                    }
+
+                } catch (error) {
+                    // Do not automatically request another code.
+                    console.error(
+                        `[${id}] PAIRING ERROR:`,
+                        error.message
+                    );
+
+                    session.pairingCode = null;
+                    session.pairingExpiresAt = 0;
+
+                    console.log(
+                        `[${id}] Pairing request stopped. Manual retry required.`
+                    );
+                }
+            }
+
+            // ======================================
+            // CONNECTION OPEN
+            // ======================================
+
             if (connection === 'open') {
                 session.connected = true;
+                session.starting = false;
+
+                if (session.pairingTimer) {
+                    clearTimeout(session.pairingTimer);
+                    session.pairingTimer = null;
+                }
+
+                session.pairingCode = null;
+                session.pairingExpiresAt = 0;
 
                 if (!session.panelAccessToken) {
                     session.panelAccessToken =
@@ -273,13 +408,19 @@ async function startConnection(sessionId, phoneNumber) {
                 }
 
                 startAlwaysOnline(sock, session);
-                session.starting = false;
-                session.pairingRequested = false;
-                session.pairingCode = null;
 
-                console.log(`[${id}] WhatsApp connected!`);
+                console.log(
+                    `[${id}] WhatsApp connected successfully!`
+                );
 
-                await sendActivationMessage(sock, number);
+                try {
+                    await sendActivationMessage(sock, number);
+                } catch (error) {
+                    console.error(
+                        `[${id}] ACTIVATION ERROR:`,
+                        error.message
+                    );
+                }
 
                 try {
                     const settings = settingsStore.readSettings(id);
@@ -296,87 +437,87 @@ async function startConnection(sessionId, phoneNumber) {
                 }
             }
 
+            // ======================================
+            // CONNECTION CLOSED
+            // ======================================
+
             if (connection === 'close') {
                 session.connected = false;
-                stopAlwaysOnline(session);
                 session.starting = false;
+
+                stopAlwaysOnline(session);
+
+                if (session.pairingTimer) {
+                    clearTimeout(session.pairingTimer);
+                    session.pairingTimer = null;
+                }
 
                 const statusCode =
                     lastDisconnect?.error?.output?.statusCode;
 
-                const shouldReconnect =
-                    statusCode !== DisconnectReason.loggedOut;
+                const isLoggedOut =
+                    statusCode === DisconnectReason.loggedOut;
 
-                console.log(`[${id}] Connection closed.`);
+                console.log(
+                    `[${id}] Connection closed. Status: ${statusCode}`
+                );
 
-                if (session.stopped) return;
+                if (
+                    session.stopped ||
+                    sessions.get(id) !== session
+                ) {
+                    return;
+                }
 
-                if (shouldReconnect) {
-                    if (session.reconnectTimer) {
-                        clearTimeout(session.reconnectTimer);
-                    }
+                // Do not automatically reconnect an unregistered session.
+                if (state.creds.registered !== true) {
+                    console.log(
+                        `[${id}] WhatsApp registration required. Automatic retry disabled.`
+                    );
 
-                    session.reconnectTimer = setTimeout(() => {
-                        session.reconnectTimer = null;
+                    return;
+                }
 
-                        startConnection(id, number).catch(error => {
-                            console.error(
-                                `[${id}] RECONNECT ERROR:`,
-                                error.message
-                            );
-                        });
-                    }, 5000);
-                } else {
+                if (isLoggedOut) {
                     panelAccessService.invalidateConnectionSession(id);
 
                     sessions.delete(id);
                     sessionManager.removeSession(id);
 
-                    console.log(`[${id}] Session logged out.`);
-                }
-            }
-
-            if (
-                connection !== 'open' &&
-                state.creds.registered !== true &&
-                !session.pairingRequested
-            ) {
-                session.pairingRequested = true;
-
-                try {
-                    const code =
-                        await sock.requestPairingCode(number);
-
-                    console.log('================================');
-                    console.log(`PAIRING CODE - ${id}`);
-                    console.log(code);
-                    console.log('================================');
-
-                    session.pairingCode = code;
-                    session.pairingExpiresAt =
-                        Date.now() + 20000;
-
-                    setTimeout(() => {
-                        if (
-                            session.pairingCode === code &&
-                            Date.now() >= session.pairingExpiresAt
-                        ) {
-                            session.pairingCode = null;
-
-                            console.log(
-                                `[${id}] Pairing display expired.`
-                            );
-                        }
-                    }, 20000);
-
-                } catch (error) {
-                    session.pairingRequested = false;
-
-                    console.error(
-                        `[${id}] PAIRING ERROR:`,
-                        error.message
+                    console.log(
+                        `[${id}] Session logged out.`
                     );
+
+                    return;
                 }
+
+                // Reconnect only registered sessions.
+                if (session.reconnectTimer) {
+                    clearTimeout(session.reconnectTimer);
+                }
+
+                session.reconnectTimer = setTimeout(() => {
+                    session.reconnectTimer = null;
+
+                    if (
+                        session.stopped ||
+                        sessions.get(id) !== session
+                    ) {
+                        return;
+                    }
+
+                    console.log(
+                        `[${id}] Attempting WhatsApp reconnection...`
+                    );
+
+                    startConnection(id, number).catch(error => {
+                        console.error(
+                            `[${id}] RECONNECT ERROR:`,
+                            error.message
+                        );
+                    });
+
+                }, 10000);
             }
         });
 
@@ -384,13 +525,19 @@ async function startConnection(sessionId, phoneNumber) {
         // MESSAGE EVENT HANDLER
         // ==========================================
 
-   
         sock.ev.on('messages.upsert', async ({ messages, type }) => {
             console.log(
                 `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages?.length || 0}`
             );
 
             if (type !== 'notify') return;
+
+            if (
+                session.stopped ||
+                sessions.get(id) !== session
+            ) {
+                return;
+            }
 
             const services = session.services;
 
@@ -420,12 +567,17 @@ async function startConnection(sessionId, phoneNumber) {
                         }
 
                         await services.statusReplyService.replyToStatus(message);
+
                         continue;
                     }
 
+                    // Ignore messages sent by the bot itself.
                     if (message.key.fromMe) continue;
 
+                    // ==================================
                     // COMMAND HANDLER - FIRST
+                    // ==================================
+
                     try {
                         await messageHandler(sock, message, id);
                     } catch (error) {
@@ -435,7 +587,10 @@ async function startConnection(sessionId, phoneNumber) {
                         );
                     }
 
+                    // ==================================
                     // PROTECTION SERVICE
+                    // ==================================
+
                     try {
                         await services.protectionService.processMessage(message);
                     } catch (error) {
@@ -445,7 +600,10 @@ async function startConnection(sessionId, phoneNumber) {
                         );
                     }
 
+                    // ==================================
                     // AUTO REACTION
+                    // ==================================
+
                     try {
                         await services.autoReactionService.processMessage(message);
                     } catch (error) {
@@ -455,7 +613,10 @@ async function startConnection(sessionId, phoneNumber) {
                         );
                     }
 
+                    // ==================================
                     // AUTOMATION SERVICE
+                    // ==================================
+
                     try {
                         await services.automationService.processMessage(message);
                     } catch (error) {
@@ -498,12 +659,17 @@ async function startConnection(sessionId, phoneNumber) {
                         ).catch(() => {});
                     }
                 }
-            } catch (error) {
-                console.error(`[${id}] ANTI-CALL ERROR:`, error);
+
+             } catch (error) {
+                console.error(
+                    `[${id}] ANTI-CALL ERROR:`,
+                    error
+                );
             }
         });
 
         session.starting = false;
+
         return sock;
 
     } catch (error) {
@@ -523,7 +689,9 @@ async function startConnection(sessionId, phoneNumber) {
 // ==========================================
 
 async function restoreSessions() {
-    console.log('[SESSION] Restoring saved WhatsApp sessions...');
+    console.log(
+        '[SESSION] Restoring saved WhatsApp sessions...'
+    );
 
     await sessionManager.initialize();
 
@@ -535,11 +703,17 @@ async function restoreSessions() {
     for (const id of sessionIds) {
         try {
             await startConnection(id, id);
+
             restored++;
 
-            console.log(`[SESSION] Restore started: ${id}`);
+            console.log(
+                `[SESSION] Restore started: ${id}`
+            );
 
-            await new Promise(resolve => setTimeout(resolve, 1000));
+            await new Promise(resolve =>
+                setTimeout(resolve, 1000)
+            );
+
         } catch (error) {
             console.error(
                 `[SESSION] Restore failed: ${id}`,
@@ -555,10 +729,19 @@ async function restoreSessions() {
     return restored;
 }
 
+// ==========================================
+// GET SOCKET
+// ==========================================
+
 function getSocket(sessionId) {
     const id = normalizeNumber(sessionId);
+
     return sessions.get(id)?.sock || null;
 }
+
+// ==========================================
+// GET PAIRING CODE
+// ==========================================
 
 function getPairingCode(sessionId) {
     const id = normalizeNumber(sessionId);
@@ -576,33 +759,51 @@ function getPairingCode(sessionId) {
     return session.pairingCode;
 }
 
+// ==========================================
+// LOGOUT CONNECTION
+// ==========================================
+
 async function logoutConnection(sessionId) {
     const id = normalizeNumber(sessionId);
     const session = sessions.get(id);
 
     if (!session?.sock) {
-        throw new Error('Sesyon WhatsApp sa a pa konekte.');
+        throw new Error(
+            'Sesyon WhatsApp sa a pa konekte.'
+        );
     }
 
     session.stopped = true;
 
     if (session.reconnectTimer) {
         clearTimeout(session.reconnectTimer);
+        session.reconnectTimer = null;
+    }
+
+    if (session.pairingTimer) {
+        clearTimeout(session.pairingTimer);
+        session.pairingTimer = null;
     }
 
     stopAlwaysOnline(session);
 
     try {
         await session.sock.logout();
+
     } finally {
         panelAccessService.invalidateConnectionSession(id);
 
         sessions.delete(id);
-        sessionManager.removeSession(id);
+
+        await sessionManager.removeSession(id);
     }
 
     return true;
 }
+
+// ==========================================
+// GET ALL SESSIONS
+// ==========================================
 
 function getAllSessions() {
     return Array.from(sessions.values()).map(session => ({
@@ -612,6 +813,10 @@ function getAllSessions() {
         pairingCode: getPairingCode(session.id)
     }));
 }
+
+// ==========================================
+// MODULE EXPORTS
+// ==========================================
 
 module.exports = {
     startConnection,
