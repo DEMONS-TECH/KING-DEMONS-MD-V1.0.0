@@ -17,6 +17,14 @@ const config = {
 
     OWNER_NAME: process.env.OWNER_NAME || 'DEMONS-TECH',
     OWNER_NUMBER: (process.env.OWNER_NUMBER || '').replace(/\D/g, ''),
+OWNER_NUMBERS: [
+    ...new Set(
+        (process.env.OWNER_NUMBER || '')
+            .split(',')
+            .map(number => number.replace(/\D/g, ''))
+            .filter(Boolean)
+    )
+],
 
     PREFIX: process.env.PREFIX || '.',
     DEFAULT_LANGUAGE: process.env.DEFAULT_LANGUAGE || 'en',
