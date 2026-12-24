@@ -331,7 +331,6 @@
 
     </section>
 
-
     <!-- SECOND SCREEN: ORIGINAL SETTINGS PANEL -->
     <div class="panel-container">
 
@@ -548,7 +547,6 @@
 
                 </div>
 
-
                 <!-- SYSTEM AND GROUP AUTOMATION -->
                 <div class="settings-card">
 
@@ -629,7 +627,6 @@
                         placeholder="+1849xxxxxxx,+509xxxxxxxx"
                     ></textarea>
 
-
                     <!-- ANTI DELETE -->
                     <h3>🗑️ ANTI-DELETE</h3>
 
@@ -656,7 +653,6 @@
                         <option value="owner">owner</option>
                     </select>
 
-
                     <!-- ANTI BOT -->
                     <h3>👾 ANTI BOT</h3>
 
@@ -674,7 +670,6 @@
                         <option value="delete">Delete</option>
                         <option value="delete-kick">Delete+kick</option>
                     </select>
-
 
                     <!-- GROUP AUTOMATION -->
                     <h3>⚡ GROUP AUTOMATION</h3>
@@ -710,192 +705,262 @@
                 </div>
 
                 <!-- SAVE BUTTON -->
-<div class="settings-card">
-    <button
-        type="button"
-        class="primary-button"
-        id="saveSettings"
-    >
-        💾 Save Settings
-    </button>
+                <div class="settings-card">
+                    <button
+                        type="button"
+                        class="primary-button"
+                        id="saveSettings"
+                    >
+                        💾 Save Settings
+                    </button>
 
-    <p id="settingsMessage" aria-live="polite"></p>
-</div>
+                    <p id="settingsMessage" aria-live="polite"></p>
+                </div>
 
-</section>
+            </section>
 
-<footer class="footer">
-    KING DEMONS MD © 2026 | DEMONS-TECH
-</footer>
+            <footer class="footer">
+                KING DEMONS MD © 2026 | DEMONS-TECH
+            </footer>
 
-</main>
-</div>
+        </main>
+    </div>
 
-<!-- ORIGINAL SETTINGS JAVASCRIPT -->
-<script src="/settings.js"></script>
+    <!-- ORIGINAL SETTINGS JAVASCRIPT -->
+    <script src="/settings.js"></script>
 
-<!-- ACCESS VERIFICATION -->
-<script>
-(() => {
+    <!-- ACCESS VERIFICATION -->
+    <script>
+    (() => {
 
-    const language =
-        document.getElementById('accessLanguage');
-
-    const form =
-        document.getElementById('settingsAccessForm');
-
-    const numberInput =
-        document.getElementById('accessNumber');
-
-    const codeInput =
-        document.getElementById('accessCode');
-
-    const message =
-        document.getElementById('accessMessage');
-
-    const verifyButton =
-        document.getElementById('verifyAccessButton');
-
-    const connected =
-        document.getElementById('accessConnected');
-
-    const disconnected =
-        document.getElementById('accessDisconnected');
-
-function updateStatus(isConnected) {
-
-    connected.className =
-        'status-choice connected' +
-        (isConnected ? ' selected' : '');
-
-    disconnected.className =
-        'status-choice disconnected' +
-        (!isConnected ? ' selected' : '');
-
-}
-
-function updateLanguage() {
-
-    const selected =
-        translations[language.value] ||
-        translations.en;
-
-    document.documentElement.lang =
-        language.value;
-
-    document.getElementById('accessNumberLabel').textContent =
-        selected.number;
-
-    document.getElementById('accessCodeLabel').textContent =
-        selected.code;
-
-    verifyButton.textContent =
-        selected.verify;
-
-    document.getElementById('accessIntro').textContent =
-        selected.intro;
-
-    localStorage.setItem(
-        'kingDemonsLanguage',
-        language.value
-    );
-
-}
-
-form.addEventListener('submit', async (event) => {
-
-    event.preventDefault();
-
-    const selected =
-        translations[language.value] ||
-        translations.en;
-
-    updateStatus(false);
-
-    message.style.color = '#ffb3b3';
-    message.textContent = selected.wait;
-
-    verifyButton.disabled = true;
-
-    try {
-
-        const response = await fetch('/api/access/redeem', {
-
-            method: 'POST',
-
-            headers: {
-                'Content-Type': 'application/json'
+        const translations = {
+            en: {
+                number: "Number:",
+                code: "Code:",
+                verify: "Verify",
+                intro: "Welcome to KING DEMONS MD Settings. Enter the WhatsApp number that received your access code and the code sent by the bot through the .settings command.",
+                wait: "Verifying access...",
+                bad: "Invalid or expired access code."
             },
 
-            credentials: 'same-origin',
-            cache: 'no-store',
+            fr: {
+                number: "Numéro :",
+                code: "Code :",
+                verify: "Vérifier",
+                intro: "Bienvenue dans les paramètres KING DEMONS MD. Entrez le numéro WhatsApp qui a reçu votre code d'accès ainsi que le code envoyé par le bot via la commande .settings.",
+                wait: "Vérification en cours...",
+                bad: "Code d'accès invalide ou expiré."
+            },
 
-            body: JSON.stringify({
+            es: {
+                number: "Número:",
+                code: "Código:",
+                verify: "Verificar",
+                intro: "Bienvenido a la configuración de KING DEMONS MD. Introduce el número de WhatsApp que recibió tu código de acceso y el código enviado por el bot mediante el comando .settings.",
+                wait: "Verificando acceso...",
+                bad: "Código de acceso inválido o caducado."
+            },
 
-                number:
-                    numberInput.value.replace(/\D/g, ''),
+            zh: {
+                number: "号码：",
+                code: "验证码：",
+                verify: "验证",
+                intro: "欢迎使用 KING DEMONS MD 设置。请输入收到访问码的 WhatsApp 号码以及机器人通过 .settings 命令发送的验证码。",
+                wait: "正在验证访问权限...",
+                bad: "访问码无效或已过期。"
+            }
+        };
 
-                code:
-                    codeInput.value.trim().toUpperCase()
+        const language =
+            document.getElementById('accessLanguage');
 
-            })
+        const form =
+            document.getElementById('settingsAccessForm');
 
-        });
+        const numberInput =
+            document.getElementById('accessNumber');
 
-        const data = await response.json();
+        const codeInput =
+            document.getElementById('accessCode');
+
+        const message =
+            document.getElementById('accessMessage');
+
+        const verifyButton =
+            document.getElementById('verifyAccessButton');
+
+        const connected =
+            document.getElementById('accessConnected');
+
+        const disconnected =
+            document.getElementById('accessDisconnected');
+
+        function updateStatus(isConnected) {
+
+            connected.className =
+                'status-choice connected' +
+                (isConnected ? ' selected' : '');
+
+            disconnected.className =
+                'status-choice disconnected' +
+                (!isConnected ? ' selected' : '');
+
+        }
+
+        function updateLanguage() {
+
+            const selected =
+                translations[language.value] ||
+                translations.en;
+
+            document.documentElement.lang =
+                language.value;
+
+            document.getElementById('accessNumberLabel').textContent =
+                selected.number;
+
+            document.getElementById('accessCodeLabel').textContent =
+                selected.code;
+
+            verifyButton.textContent =
+                selected.verify;
+
+            document.getElementById('accessIntro').textContent =
+                selected.intro;
+
+            localStorage.setItem(
+                'kingDemonsLanguage',
+                language.value
+            );
+
+        }
+
+        language.addEventListener(
+            'change',
+            updateLanguage
+        );
+
+        const savedLanguage =
+            localStorage.getItem('kingDemonsLanguage');
 
         if (
-            !response.ok ||
-            !data.success ||
-            !data.authenticated
+            savedLanguage &&
+            translations[savedLanguage]
         ) {
+            language.value = savedLanguage;
+        }
+
+        updateLanguage();
+
+        form.addEventListener('submit', async (event) => {
+
+            event.preventDefault();
+
+            const selected =
+                translations[language.value] ||
+                translations.en;
+
+            const number =
+                numberInput.value.replace(/\D/g, '');
+
+            const code =
+                codeInput.value.trim().toUpperCase();
+
+            if (!number || !code) {
+                message.style.color = '#ff5252';
+                message.textContent = selected.bad;
+                return;
+            }
 
             updateStatus(false);
 
-            message.style.color = '#ff5252';
+            message.style.color = '#ffb3b3';
+            message.textContent = selected.wait;
 
-            message.textContent =
-                data.message || selected.bad;
+            verifyButton.disabled = true;
 
-            return;
-        }
+            try {
 
-        updateStatus(true);
+                const response = await fetch('/api/access/redeem', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    body: JSON.stringify({
+                        number: number,
+                        code: code
+                    })
+                });
 
-        message.style.color = '#00d084';
+                let data;
 
-        message.textContent =
-            data.message || 'Access verified.';
+                try {
+                    data = await response.json();
+                } catch (jsonError) {
+                    throw new Error(
+                        'Server returned an invalid response.'
+                    );
+                }
 
-        document.body.classList.add('access-granted');
+                if (
+                    !response.ok ||
+                    !data.success ||
+                    !data.authenticated
+                ) {
 
-        window.KING_DEMONS_SETTINGS_AUTHORIZED = true;
+                    updateStatus(false);
 
-        if (
-            typeof window.initializeSettings === 'function'
-        ) {
+                    message.style.color = '#ff5252';
 
-            window.initializeSettings();
+                    message.textContent =
+                        data.message || selected.bad;
 
-        }
+                    return;
+                }
 
-    } catch (error) {
+                updateStatus(true);
 
-        updateStatus(false);
+                message.style.color = '#00d084';
 
-        message.style.color = '#ff5252';
-        message.textContent = selected.bad;
+                message.textContent =
+                    data.message || 'Access verified.';
 
-    } finally {
+                document.body.classList.add('access-granted');
 
-        verifyButton.disabled = false;
+                window.KING_DEMONS_SETTINGS_AUTHORIZED = true;
 
-    }
+                if (
+                    typeof window.initializeSettings === 'function'
+                ) {
+                    window.initializeSettings();
+                }
 
-});
+            } catch (error) {
 
-})();
-</script>
+                console.error(
+                    '[KING DEMONS ACCESS ERROR]',
+                    error
+                );
+
+                updateStatus(false);
+
+                message.style.color = '#ff5252';
+
+                message.textContent =
+                    error.message || selected.bad;
+
+            } finally {
+
+                verifyButton.disabled = false;
+
+            }
+
+        });
+
+    })();
+    </script>
 
 </body>
 </html>
