@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -11,7 +10,6 @@
     <link rel="stylesheet" href="/style.css">
 
     <style>
-        /* ACCESS SCREEN */
         #settingsAccessScreen {
             position: relative;
             z-index: 5;
@@ -35,25 +33,6 @@
             width: 78px;
             height: 78px;
             object-fit: contain;
-        }
-
-        .access-admin {
-            grid-column: 3;
-            justify-self: end;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            color: white;
-            text-decoration: none;
-            padding: 8px;
-        }
-
-        .access-admin span {
-            font-size: 22px;
-        }
-
-        .access-admin small {
-            font-size: 10px;
         }
 
         .access-content {
@@ -169,7 +148,6 @@
             font-size: 11px;
         }
 
-        /* KEEP ORIGINAL BACKGROUND FOR BOTH SCREENS */
         .background-video {
             position: fixed;
             z-index: -2;
@@ -180,7 +158,6 @@
             z-index: -1;
         }
 
-        /* HIDE SETTINGS UNTIL ACCESS IS VERIFIED */
         body:not(.access-granted) .panel-container {
             display: none !important;
         }
@@ -203,12 +180,115 @@
                 padding: 20px 16px;
             }
         }
+        /* CONNECTION STATUS */
+        .connection-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 14px 0;
+        }
+
+        .connection-state {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 11px 15px;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            background: transparent;
+            color: #aaa;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .connection-state.is-active {
+            color: #fff;
+            background: #075b36;
+            border-color: #00c875;
+            box-shadow: 0 0 12px rgba(0, 200, 117, .45);
+        }
+
+        .connection-state.is-idle {
+            background: transparent;
+            border-color: transparent;
+        }
+
+        /* CHECKBOX AS ON/OFF SWITCH */
+        .settings-card input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            position: relative;
+            display: inline-block;
+            vertical-align: middle;
+            width: 44px;
+            min-width: 44px;
+            height: 24px;
+            margin: 0 10px 0 0;
+            border: 1px solid #666;
+            border-radius: 20px;
+            background: #333;
+            cursor: pointer;
+            transition: background .2s ease, border-color .2s ease;
+        }
+
+        .settings-card input[type="checkbox"]::before {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            transition: transform .2s ease;
+        }
+
+        .settings-card input[type="checkbox"]:checked {
+            background: #087b4b;
+            border-color: #00d084;
+        }
+
+        .settings-card input[type="checkbox"]:checked::before {
+            transform: translateX(20px);
+        }
+
+        .settings-card label:has(input[type="checkbox"]) {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 38px;
+            cursor: pointer;
+        }
+
+        .settings-section-title {
+            margin: 0 0 18px;
+        }
+
+        .version-field {
+            padding: 11px 12px;
+            border: 1px solid rgba(255,255,255,.15);
+            border-radius: 8px;
+            background: rgba(255,255,255,.06);
+            color: #fff;
+        }
+
+        @media(max-width:480px) {
+            .connection-actions {
+                gap: 5px;
+            }
+
+            .connection-state {
+                padding: 10px 8px;
+                font-size: 10px;
+            }
+        }
     </style>
 </head>
 
 <body>
-
-    <!-- ORIGINAL BACKGROUND - DO NOT REMOVE -->
+    <!-- ORIGINAL BACKGROUND -->
     <video class="background-video" autoplay muted loop playsinline>
         <source src="/media/panel-background.mp4" type="video/mp4">
     </video>
@@ -219,18 +299,11 @@
     <section id="settingsAccessScreen" class="access-screen">
 
         <header class="access-topbar">
-
             <img
                 src="/assets/logo.png"
                 alt="KING DEMONS Logo"
                 class="access-logo"
             >
-
-            <a href="/login" class="access-admin">
-                <span>👤</span>
-                <small>ADMIN</small>
-            </a>
-
         </header>
 
         <main class="access-content">
@@ -250,7 +323,6 @@
                     <option value="zh">中文</option>
                 </select>
 
-                <!-- CONNECTION STATUS -->
                 <div class="access-status">
 
                     <div
@@ -269,7 +341,6 @@
 
                 </div>
 
-                <!-- VERIFICATION FORM -->
                 <form id="settingsAccessForm">
 
                     <label for="accessNumber" id="accessNumberLabel">
@@ -330,8 +401,7 @@
         </footer>
 
     </section>
-
-    <!-- SECOND SCREEN: ORIGINAL SETTINGS PANEL -->
+    <!-- SECOND SCREEN: SETTINGS PANEL -->
     <div class="panel-container">
 
         <!-- SIDEBAR -->
@@ -369,7 +439,6 @@
 
         </aside>
 
-
         <!-- MAIN CONTENT -->
         <main class="main-content">
 
@@ -386,13 +455,37 @@
 
             </header>
 
-
-            <!-- LIVE WHATSAPP CONNECTION STATUS -->
+            <!-- WHATSAPP CONNECTION STATUS -->
             <section class="settings-container">
 
                 <div class="settings-card">
 
-                    <h3>🟢 CONNECTED / 🔴 DEKONEKTE / 🟠 Logout</h3>
+                    <h3 class="settings-section-title">
+                        WHATSAPP CONNECTION
+                    </h3>
+
+                    <div
+                        class="connection-actions"
+                        aria-label="WhatsApp connection status"
+                    >
+
+                        <span class="connection-state is-active">
+                            🟢 CONNECTED
+                        </span>
+
+                        <span class="connection-state is-idle">
+                            🔴 DISCONNECTED
+                        </span>
+
+                        <button
+                            type="button"
+                            class="primary-button"
+                            id="whatsappLogout"
+                        >
+                            🟠 LOGOUT
+                        </button>
+
+                    </div>
 
                     <p id="connectionStatus" aria-live="polite">
                         Checking WhatsApp connection...
@@ -400,56 +493,51 @@
 
                     <p id="connectedNumber">📱</p>
 
-                    <button
-                        type="button"
-                        class="primary-button"
-                        id="whatsappLogout"
-                    >
-                        🟠 Logout WhatsApp
-                    </button>
-
                 </div>
 
             </section>
 
-
-            <!-- GENERAL SETTINGS -->
+            <!-- INFO BASIC -->
             <section class="settings-container">
 
-                <!-- GENERAL CONFIGURATION -->
                 <div class="settings-card">
 
-                    <h3>🤖 General Configuration</h3>
+                    <h3 class="settings-section-title">
+                        ⚡ INFO BASIC
+                    </h3>
 
-                    <label for="botName">Bot Name</label>
+                    <label>BOT VERSION</label>
+                    <div class="version-field">1.0.0</div>
+
+                    <label for="botName">BOT NAME</label>
                     <input
                         type="text"
                         id="botName"
                         placeholder="KING DEMONS MD"
                     >
 
-                    <label for="botLocation">Location</label>
+                    <label for="botLocation">LOCATION</label>
                     <input
                         type="text"
                         id="botLocation"
-                        placeholder="Haïti"
+                        placeholder="FRANCE"
                     >
 
-                    <label for="botOld">Bot Old</label>
+                    <label for="botOld">AGE</label>
                     <input
                         type="text"
                         id="botOld"
-                        placeholder="999"
+                        placeholder="99+"
                     >
 
-                    <label for="botFooter">Bot Footer</label>
+                    <label for="botFooter">FOOTER</label>
                     <input
                         type="text"
                         id="botFooter"
                         placeholder="DEMONS TECH"
                     >
 
-                    <label for="botPrefix">Command Prefix</label>
+                    <label for="botPrefix">PREFIX</label>
                     <input
                         type="text"
                         id="botPrefix"
@@ -457,7 +545,7 @@
                         maxlength="5"
                     >
 
-                    <label for="botLanguage">Default Language</label>
+                    <label for="botLanguage">DEFAULT LANGUAGE</label>
 
                     <select id="botLanguage">
                         <option value="en">English</option>
@@ -468,20 +556,19 @@
 
                 </div>
 
-
-                <!-- OWNER SETTINGS -->
+                <!-- USER INFORMATION -->
                 <div class="settings-card">
 
-                    <h3>👑 Owner Configuration</h3>
+                    <h3>USER INFORMATION</h3>
 
-                    <label for="ownerName">Owner Name</label>
+                    <label for="ownerName">USER NAME</label>
                     <input
                         type="text"
                         id="ownerName"
                         placeholder="DEMONS-TECH"
                     >
 
-                    <label for="ownerNumber">Owner WhatsApp Number</label>
+                    <label for="ownerNumber">USER NUMBER</label>
                     <input
                         type="tel"
                         id="ownerNumber"
@@ -490,13 +577,12 @@
 
                 </div>
 
-
                 <!-- BOT MODE -->
                 <div class="settings-card">
 
-                    <h3>🔐 Bot Mode</h3>
+                    <h3>BOT MODE</h3>
 
-                    <label for="botMode">Select Bot Mode</label>
+                    <label for="botMode">SELECT BOT MODE</label>
 
                     <select id="botMode">
                         <option value="public">Public Mode</option>
@@ -505,7 +591,6 @@
                     </select>
 
                 </div>
-
 
                 <!-- AI AUTO REACTION -->
                 <div class="settings-card">
@@ -546,11 +631,12 @@
                     >
 
                 </div>
-
-                <!-- SYSTEM AND GROUP AUTOMATION -->
+                <!-- SYSTEM AUTOMATION -->
                 <div class="settings-card">
 
-                    <h3>⚡ SYSTEM AUTOMATION</h3>
+                    <h3 class="settings-section-title">
+                        ⚡ SYSTEM AUTOMATION ⚡
+                    </h3>
 
                     <label>
                         <input type="checkbox" id="alwaysOnline">
@@ -638,7 +724,9 @@
                         ANTI-DELETE ON/OFF
                     </label>
 
-                    <label for="antiDeleteMode">MODE</label>
+                    <label for="antiDeleteMode">
+                        MODE
+                    </label>
 
                     <select id="antiDeleteMode">
                         <option value="inbox">in box</option>
@@ -646,7 +734,9 @@
                         <option value="all">all</option>
                     </select>
 
-                    <label for="antiDeleteAction">ACTION</label>
+                    <label for="antiDeleteAction">
+                        ACTION
+                    </label>
 
                     <select id="antiDeleteAction">
                         <option value="same-chat">same chat</option>
@@ -664,48 +754,54 @@
                         Anti bot ON/OFF
                     </label>
 
-                    <label for="antiBotAction">ACTION</label>
+                    <label for="antiBotAction">
+                        ACTION
+                    </label>
 
                     <select id="antiBotAction">
                         <option value="delete">Delete</option>
                         <option value="delete-kick">Delete+kick</option>
                     </select>
 
-                    <!-- GROUP AUTOMATION -->
-                    <h3>⚡ GROUP AUTOMATION</h3>
-
-                    <label for="groupAdmin">Admin Group</label>
-
-                    <input
-                        type="text"
-                        id="groupAdmin"
-                        placeholder="Group link ou nimero admin"
-                    >
-
-                    <label for="groupOpen">Ouverture</label>
-                    <input
-                        type="time"
-                        id="groupOpen"
-                    >
-
-                    <label for="groupClose">Fermeture</label>
-                    <input
-                        type="time"
-                        id="groupClose"
-                    >
-
-                    <label for="groupBio">Biographie</label>
-
-                    <textarea
-                        id="groupBio"
-                        rows="3"
-                        placeholder="Description / biographie gwoup la"
-                    ></textarea>
-
                 </div>
+                <!-- MANAGEMENT GROUP -->
+                <h3 class="settings-section-title">
+                    ⚡ MANAGEMENT GROUP ⚡
+                </h3>
+
+                <label for="groupAdmin">Admin Group</label>
+
+                <input
+                    type="text"
+                    id="groupAdmin"
+                    placeholder="Group link ou nimero admin"
+                >
+
+                <label for="groupOpen">Ouverture</label>
+
+                <input
+                    type="time"
+                    id="groupOpen"
+                >
+
+                <label for="groupClose">Fermeture</label>
+
+                <input
+                    type="time"
+                    id="groupClose"
+                >
+
+                <label for="groupBio">Biographie</label>
+
+                <textarea
+                    id="groupBio"
+                    rows="3"
+                    placeholder="Description / biographie gwoup la"
+                ></textarea>
 
                 <!-- SAVE BUTTON -->
                 <div class="settings-card">
+
                     <button
                         type="button"
                         class="primary-button"
@@ -715,6 +811,7 @@
                     </button>
 
                     <p id="settingsMessage" aria-live="polite"></p>
+
                 </div>
 
             </section>
@@ -724,6 +821,7 @@
             </footer>
 
         </main>
+
     </div>
 
     <!-- ORIGINAL SETTINGS JAVASCRIPT -->
