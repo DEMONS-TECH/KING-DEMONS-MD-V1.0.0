@@ -72,9 +72,6 @@ el.connectionStatus =
 el.connectedNumber =
     document.getElementById("connectedNumber");
 
-el.whatsappLogout =
-    document.getElementById("whatsappLogout");
-
 
 /* =========================================
    HELPERS
@@ -501,83 +498,46 @@ async function loadSettings() {
 ========================================= */
 
 async function loadConnectionStatus() {
-
-    if (
-        !el.connectionStatus ||
-        !el.connectedNumber
-    ) {
-        return;
-    }
+    if (!el.connectionStatus) return;
 
     try {
-
-        const response = await fetch(
-            "/api/bot-status",
-            {
-                method: "GET",
-                cache: "no-store",
-                credentials: "same-origin"
-            }
-        );
-
-        if (!response.ok) {
-            throw new Error(
-                "Connection status unavailable."
-            );
-        }
+        const response = await fetch("/api/bot-status", {
+            method: "GET",
+            cache: "no-store",
+            credentials: "same-origin"
+        });
 
         const result = await response.json();
-
-        const connected =
-            result.success === true &&
-            result.connected === true;
-
-        if (connected) {
-
-            el.connectionStatus.textContent =
-                "🟢 CONNECTED";
-
-            el.connectedNumber.textContent =
-                result.number
-                    ? "📱 " + result.number
-                    : "📱";
-
-        } else {
-
-            el.connectionStatus.textContent =
-                "🔴 DEKONEKTE";
-
-            el.connectedNumber.textContent =
-                "📱";
-
+        if (!response.ok || result.success !== true) {
+            throw new Error(result.message || "Connection status unavailable.");
         }
 
-        if (el.whatsappLogout) {
-            el.whatsappLogout.disabled =
-                !connected;
+        const connected = result.connected === true;
+        el.connectionStatus.textContent = connected ? "🟢 CONNECTED" : "🔴 DISCONNECTED";
+        if (el.connectedNumber) el.connectedNumber.textContent = result.number ? "📱 " + result.number : "📱";
+        if (el.userName) el.userName.textContent = result.userName || "NOT AVAILABLE";
+        if (el.userNumber) el.userNumber.textContent = result.number || "NOT AVAILABLE";
+
+        if (el.connectedState) {
+            el.connectedState.classList.toggle("active", connected);
+            el.connectedState.classList.toggle("connected", connected);
+        }
+        if (el.disconnectedState) {
+            el.disconnectedState.classList.toggle("active", !connected);
+            el.disconnectedState.classList.toggle("disconnected", !connected);
         }
 
     } catch (error) {
-
-        console.error(
-            "[KING DEMONS] Connection status error:",
-            error
-        );
-
-        el.connectionStatus.textContent =
-            "🔴 DEKONEKTE";
-
-        el.connectedNumber.textContent =
-            "📱";
-
-        if (el.whatsappLogout) {
-            el.whatsappLogout.disabled = true;
-        }
+        console.error("[KING DEMONS] Connection status error:", error);
+        el.connectionStatus.textContent = "⚠️ STATUS UNAVAILABLE";
+        if (el.connectedNumber) el.connectedNumber.textContent = "📱";
+        if (el.userName) el.userName.textContent = "NOT AVAILABLE";
+        if (el.userNumber) el.userNumber.textContent = "NOT AVAILABLE";
+        el.connectedState?.classList.remove("active", "connected");
+        el.disconnectedState?.classList.remove("active", "disconnected");
 
     }
-
 }
-
 
 /* =========================================
    SAVE SETTINGS
@@ -593,29 +553,11 @@ async function saveSettings() {
 
     if (
         !settings.botName ||
-        !settings.prefix ||
-        !settings.ownerName
+        !settings.prefix
     ) {
 
         showSettingsMessage(
-            "Bot name, prefix and owner name are required."
-        );
-
-        return;
-
-    }
-
-
-    /* OWNER NUMBER VALIDATION */
-
-    if (
-        !/^[0-9]{8,15}$/.test(
-            settings.ownerNumber
-        )
-    ) {
-
-        showSettingsMessage(
-            "Enter a valid owner WhatsApp number with country code."
+            "Bot name and prefix are required."
         );
 
         return;
@@ -766,94 +708,15 @@ async function saveSettings() {
 
 
 /* =========================================
-   WHATSAPP LOGOUT
-========================================= */
-
-async function logoutWhatsApp() {
-
-    const confirmed = window.confirm(
-        "Ou vle dekonekte sesyon WhatsApp bot la vre?"
-    );
-
-    if (!confirmed) {
-        return;
-    }
-
-    if (el.whatsappLogout) {
-
-        el.whatsappLogout.disabled = true;
-
-        el.whatsappLogout.textContent =
-            "Logging out...";
-
-    }
-
-
-    try {
-
-        const response = await fetch(
-            "/api/bot-logout",
-            {
-                method: "POST",
-
-                credentials: "same-origin"
-            }
-        );
-
-        const result =
-            await response.json();
-
-        if (
-            !response.ok ||
-            !result.success
-        ) {
-
-            throw new Error(
-                result.message ||
-                "Logout failed."
-            );
-
-        }
-
-        showSettingsMessage(
-            "WhatsApp session logged out.",
-            true
-        );
-
-        await loadConnectionStatus();
-
-    } catch (error) {
-
-        console.error(
-            "[KING DEMONS] WhatsApp logout error:",
-            error
-        );
-
-        showSettingsMessage(
-            error.message ||
-            "WhatsApp logout failed."
-        );
-
-    } finally {
-
-        if (el.whatsappLogout) {
-
-            el.whatsappLogout.textContent =
-                "🟠 Logout WhatsApp";
-
-            await loadConnectionStatus();
-
-        }
-
-    }
-
-}
-
-/* =========================================
    INITIALIZE SETTINGS PANEL
 ========================================= */
 
+let settingsInitialized = false;
+
 function initializeSettings() {
+
+    if (settingsInitialized) return;
+    settingsInitialized = true;
 
     if (!el.saveButton) {
 
@@ -874,15 +737,12 @@ function initializeSettings() {
     );
 
 
-    /* WHATSAPP LOGOUT BUTTON */
-
-    if (el.whatsappLogout) {
-
-        el.whatsappLogout.addEventListener(
-            "click",
-            logoutWhatsApp
-        );
-
+    /* BACK TO PREVIOUS INTERFACE */
+    if (el.backButton) {
+        el.backButton.addEventListener("click", () => {
+            if (window.history.length > 1) window.history.back();
+            else window.location.href = "/";
+        });
     }
 
 
@@ -907,19 +767,14 @@ function initializeSettings() {
    DOM READY
 ========================================= */
 
-if (
-    document.readyState === "loading"
-) {
-
-    document.addEventListener(
-        "DOMContentLoaded",
-        initializeSettings
-    );
-
-} else {
-
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+        if (document.body.classList.contains("access-granted")) {
+            initializeSettings();
+        }
+    });
+} else if (document.body.classList.contains("access-granted")) {
     initializeSettings();
-
 }
 
 
