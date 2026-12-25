@@ -37,14 +37,6 @@ function validateSettings(settings) {
         return 'Command prefix is required.';
     }
 
-    if (!settings.ownerName) {
-        return 'Owner name is required.';
-    }
-
-    if (!/^[0-9]{8,15}$/.test(settings.ownerNumber)) {
-        return 'Owner number must contain 8 to 15 digits.';
-    }
-
     if (!['en', 'fr', 'ht', 'es'].includes(settings.language)) {
         return 'Invalid language.';
     }
