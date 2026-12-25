@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -10,6 +11,7 @@
     <link rel="stylesheet" href="/style.css">
 
     <style>
+        /* ACCESS SCREEN */
         #settingsAccessScreen {
             position: relative;
             z-index: 5;
@@ -21,18 +23,198 @@
         }
 
         .access-topbar {
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
+            display: flex;
             align-items: center;
+            justify-content: space-between;
+            gap: 14px;
             width: 100%;
         }
 
         .access-logo {
-            grid-column: 2;
-            justify-self: center;
             width: 78px;
             height: 78px;
             object-fit: contain;
+            flex: 0 0 auto;
+        }
+
+        .access-navigation {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .access-nav-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 38px;
+            padding: 9px 12px;
+            color: #fff;
+            background: rgba(20,20,20,.88);
+            border: 1px solid rgba(229,9,20,.55);
+            border-radius: 9px;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .access-nav-link:hover,
+        .access-nav-link.active {
+            background: #a90810;
+            border-color: #ff343d;
+        }
+
+        .access-nav-admin {
+            flex-direction: column;
+            gap: 1px;
+            min-width: 54px;
+        }
+
+        .access-nav-admin span { font-size: 19px; }
+        .access-nav-admin small { font-size: 9px; }
+
+        /* VERIFIED PANEL HEADER */
+        .verified-settings-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 11px 15px;
+            color: #fff;
+            background: #a90810;
+            border: 1px solid #e50914;
+            border-radius: 9px;
+            text-decoration: none;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        /* WHATSAPP STATUS: ONE HORIZONTAL ROW */
+        .whatsapp-status-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: nowrap;
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .whatsapp-state,
+        .whatsapp-logout-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 42px;
+            padding: 10px 13px;
+            border: 1px solid #444;
+            border-radius: 9px;
+            background: #191919;
+            color: #aaa;
+            opacity: .58;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+            flex: 0 0 auto;
+        }
+
+        .whatsapp-state.active.connected {
+            color: #fff;
+            background: #075b36;
+            border-color: #00c875;
+            opacity: 1;
+        }
+
+        .whatsapp-state.active.disconnected {
+            color: #fff;
+            background: #76151b;
+            border-color: #e50914;
+            opacity: 1;
+        }
+
+        .whatsapp-logout-button {
+            cursor: pointer;
+            background: #76151b;
+            border-color: #e50914;
+            color: #fff;
+            opacity: 1;
+        }
+
+        .whatsapp-logout-button:disabled {
+            cursor: not-allowed;
+            background: #191919;
+            border-color: #444;
+            color: #888;
+            opacity: .5;
+        }
+
+        .visually-hidden {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0,0,0,0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+        }
+
+        /* CHECKBOXES AS RIGHT-ALIGNED ON/OFF SWITCHES */
+        .settings-card label:has(> input[type="checkbox"]) {
+            display: flex;
+            flex-direction: row-reverse;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            width: 100%;
+            min-height: 42px;
+            cursor: pointer;
+        }
+
+        .settings-card label:has(> input[type="checkbox"]) input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            position: relative;
+            flex: 0 0 46px;
+            width: 46px;
+            min-width: 46px;
+            height: 25px;
+            margin: 0 0 0 auto;
+            padding: 0;
+            border: 1px solid #666;
+            border-radius: 20px;
+            background: #454545;
+            cursor: pointer;
+            transition: background .2s ease, border-color .2s ease;
+        }
+
+        .settings-card label:has(> input[type="checkbox"]) input[type="checkbox"]::before {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 19px;
+            height: 19px;
+            border-radius: 50%;
+            background: #fff;
+            transition: transform .2s ease;
+        }
+
+        .settings-card label:has(> input[type="checkbox"]) input[type="checkbox"]:checked {
+            background: #087a49;
+            border-color: #00d084;
+        }
+
+        .settings-card label:has(> input[type="checkbox"]) input[type="checkbox"]:checked::before {
+            transform: translateX(21px);
+        }
+
+        .settings-card label:has(> input[type="checkbox"]) input[type="checkbox"]:focus-visible {
+            outline: 2px solid #fff;
+            outline-offset: 3px;
         }
 
         .access-content {
@@ -148,6 +330,7 @@
             font-size: 11px;
         }
 
+        /* KEEP ORIGINAL BACKGROUND FOR BOTH SCREENS */
         .background-video {
             position: fixed;
             z-index: -2;
@@ -158,6 +341,7 @@
             z-index: -1;
         }
 
+        /* HIDE SETTINGS UNTIL ACCESS IS VERIFIED */
         body:not(.access-granted) .panel-container {
             display: none !important;
         }
@@ -170,125 +354,23 @@
             display: flex;
         }
 
-        @media(max-width:480px) {
-            .access-logo {
-                width: 68px;
-                height: 68px;
-            }
-
-            .access-card {
-                padding: 20px 16px;
-            }
-        }
-        /* CONNECTION STATUS */
-        .connection-actions {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin: 14px 0;
-        }
-
-        .connection-state {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 11px 15px;
-            border: 1px solid transparent;
-            border-radius: 10px;
-            background: transparent;
-            color: #aaa;
-            font-size: 12px;
-            font-weight: 800;
-        }
-
-        .connection-state.is-active {
-            color: #fff;
-            background: #075b36;
-            border-color: #00c875;
-            box-shadow: 0 0 12px rgba(0, 200, 117, .45);
-        }
-
-        .connection-state.is-idle {
-            background: transparent;
-            border-color: transparent;
-        }
-
-        /* CHECKBOX AS ON/OFF SWITCH */
-        .settings-card input[type="checkbox"] {
-            appearance: none;
-            -webkit-appearance: none;
-            position: relative;
-            display: inline-block;
-            vertical-align: middle;
-            width: 44px;
-            min-width: 44px;
-            height: 24px;
-            margin: 0 10px 0 0;
-            border: 1px solid #666;
-            border-radius: 20px;
-            background: #333;
-            cursor: pointer;
-            transition: background .2s ease, border-color .2s ease;
-        }
-
-        .settings-card input[type="checkbox"]::before {
-            content: "";
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #fff;
-            transition: transform .2s ease;
-        }
-
-        .settings-card input[type="checkbox"]:checked {
-            background: #087b4b;
-            border-color: #00d084;
-        }
-
-        .settings-card input[type="checkbox"]:checked::before {
-            transform: translateX(20px);
-        }
-
-        .settings-card label:has(input[type="checkbox"]) {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            min-height: 38px;
-            cursor: pointer;
-        }
-
-        .settings-section-title {
-            margin: 0 0 18px;
-        }
-
-        .version-field {
-            padding: 11px 12px;
-            border: 1px solid rgba(255,255,255,.15);
-            border-radius: 8px;
-            background: rgba(255,255,255,.06);
-            color: #fff;
-        }
-
-        @media(max-width:480px) {
-            .connection-actions {
-                gap: 5px;
-            }
-
-            .connection-state {
-                padding: 10px 8px;
-                font-size: 10px;
-            }
+        @media(max-width:600px) {
+            #settingsAccessScreen { padding: 12px; }
+            .access-topbar { align-items: flex-start; }
+            .access-logo { width: 58px; height: 58px; }
+            .access-navigation { gap: 5px; }
+            .access-nav-link { min-height: 34px; padding: 7px 8px; font-size: 10px; }
+            .access-nav-admin { min-width: 43px; }
+            .access-card { padding: 20px 16px; }
+            .topbar { align-items: flex-start; }
+            .verified-settings-link { padding: 9px 10px; font-size: 11px; }
         }
     </style>
 </head>
 
 <body>
-    <!-- ORIGINAL BACKGROUND -->
+
+    <!-- ORIGINAL BACKGROUND - DO NOT REMOVE -->
     <video class="background-video" autoplay muted loop playsinline>
         <source src="/media/panel-background.mp4" type="video/mp4">
     </video>
@@ -299,11 +381,28 @@
     <section id="settingsAccessScreen" class="access-screen">
 
         <header class="access-topbar">
+
             <img
                 src="/assets/logo.png"
                 alt="KING DEMONS Logo"
                 class="access-logo"
             >
+
+            <nav class="access-navigation" aria-label="Main navigation">
+                <a href="/" class="access-nav-link">
+                    🏠 Tablodbò
+                </a>
+
+                <a href="/setting" class="access-nav-link active">
+                    ⚙️ Anviwònman
+                </a>
+
+                <a href="/login" class="access-nav-link access-nav-admin">
+                    <span>👤</span>
+                    <small>ADMIN</small>
+                </a>
+            </nav>
+
         </header>
 
         <main class="access-content">
@@ -323,6 +422,7 @@
                     <option value="zh">中文</option>
                 </select>
 
+                <!-- CONNECTION STATUS -->
                 <div class="access-status">
 
                     <div
@@ -341,6 +441,7 @@
 
                 </div>
 
+                <!-- VERIFICATION FORM -->
                 <form id="settingsAccessForm">
 
                     <label for="accessNumber" id="accessNumberLabel">
@@ -401,43 +502,9 @@
         </footer>
 
     </section>
-    <!-- SECOND SCREEN: SETTINGS PANEL -->
+
+    <!-- SECOND SCREEN: ORIGINAL SETTINGS PANEL -->
     <div class="panel-container">
-
-        <!-- SIDEBAR -->
-        <aside class="sidebar">
-
-            <div class="brand">
-
-                <img src="/assets/logo.png" alt="KING DEMONS Logo">
-
-                <div>
-                    <h2>KING DEMONS</h2>
-                    <span>DEMONS-TECH</span>
-                </div>
-
-            </div>
-
-            <nav class="navigation">
-
-                <a href="/" class="nav-link">
-                    <span>🏠</span>
-                    Dashboard
-                </a>
-
-                <a href="/setting" class="nav-link active">
-                    <span>⚙️</span>
-                    Settings
-                </a>
-
-            </nav>
-
-            <div class="sidebar-footer">
-                <span class="online-dot"></span>
-                KING DEMONS MD
-            </div>
-
-        </aside>
 
         <!-- MAIN CONTENT -->
         <main class="main-content">
@@ -449,45 +516,40 @@
                     <h1>Bot Settings</h1>
                 </div>
 
-                <a href="/" class="primary-button">
-                    Back to Dashboard
+                <a href="#settingsOptions" class="verified-settings-link">
+                    ⚙️ Anviwònman
                 </a>
 
             </header>
 
-            <!-- WHATSAPP CONNECTION STATUS -->
+
+            <!-- LIVE WHATSAPP CONNECTION STATUS -->
             <section class="settings-container">
 
                 <div class="settings-card">
 
-                    <h3 class="settings-section-title">
-                        WHATSAPP CONNECTION
-                    </h3>
+                    <h3>WHATSAPP CONNECTION</h3>
 
-                    <div
-                        class="connection-actions"
-                        aria-label="WhatsApp connection status"
-                    >
-
-                        <span class="connection-state is-active">
+                    <div class="whatsapp-status-row" aria-label="WhatsApp connection controls">
+                        <span id="connectedState" class="whatsapp-state connected">
                             🟢 CONNECTED
                         </span>
 
-                        <span class="connection-state is-idle">
+                        <span id="disconnectedState" class="whatsapp-state disconnected active">
                             🔴 DISCONNECTED
                         </span>
 
                         <button
                             type="button"
-                            class="primary-button"
+                            class="whatsapp-logout-button"
                             id="whatsappLogout"
+                            disabled
                         >
                             🟠 LOGOUT
                         </button>
-
                     </div>
 
-                    <p id="connectionStatus" aria-live="polite">
+                    <p id="connectionStatus" class="visually-hidden" aria-live="polite">
                         Checking WhatsApp connection...
                     </p>
 
@@ -497,47 +559,44 @@
 
             </section>
 
-            <!-- INFO BASIC -->
-            <section class="settings-container">
 
+            <!-- GENERAL SETTINGS -->
+            <section class="settings-container" id="settingsOptions">
+
+                <!-- GENERAL CONFIGURATION -->
                 <div class="settings-card">
 
-                    <h3 class="settings-section-title">
-                        ⚡ INFO BASIC
-                    </h3>
+                    <h3>🤖 General Configuration</h3>
 
-                    <label>BOT VERSION</label>
-                    <div class="version-field">1.0.0</div>
-
-                    <label for="botName">BOT NAME</label>
+                    <label for="botName">Bot Name</label>
                     <input
                         type="text"
                         id="botName"
                         placeholder="KING DEMONS MD"
                     >
 
-                    <label for="botLocation">LOCATION</label>
+                    <label for="botLocation">Location</label>
                     <input
                         type="text"
                         id="botLocation"
-                        placeholder="FRANCE"
+                        placeholder="Haïti"
                     >
 
-                    <label for="botOld">AGE</label>
+                    <label for="botOld">Bot Old</label>
                     <input
                         type="text"
                         id="botOld"
-                        placeholder="99+"
+                        placeholder="999"
                     >
 
-                    <label for="botFooter">FOOTER</label>
+                    <label for="botFooter">Bot Footer</label>
                     <input
                         type="text"
                         id="botFooter"
                         placeholder="DEMONS TECH"
                     >
 
-                    <label for="botPrefix">PREFIX</label>
+                    <label for="botPrefix">Command Prefix</label>
                     <input
                         type="text"
                         id="botPrefix"
@@ -545,7 +604,7 @@
                         maxlength="5"
                     >
 
-                    <label for="botLanguage">DEFAULT LANGUAGE</label>
+                    <label for="botLanguage">Default Language</label>
 
                     <select id="botLanguage">
                         <option value="en">English</option>
@@ -556,19 +615,20 @@
 
                 </div>
 
-                <!-- USER INFORMATION -->
+
+                <!-- OWNER SETTINGS -->
                 <div class="settings-card">
 
-                    <h3>USER INFORMATION</h3>
+                    <h3>👑 Owner Configuration</h3>
 
-                    <label for="ownerName">USER NAME</label>
+                    <label for="ownerName">Owner Name</label>
                     <input
                         type="text"
                         id="ownerName"
                         placeholder="DEMONS-TECH"
                     >
 
-                    <label for="ownerNumber">USER NUMBER</label>
+                    <label for="ownerNumber">Owner WhatsApp Number</label>
                     <input
                         type="tel"
                         id="ownerNumber"
@@ -577,12 +637,13 @@
 
                 </div>
 
+
                 <!-- BOT MODE -->
                 <div class="settings-card">
 
-                    <h3>BOT MODE</h3>
+                    <h3>🔐 Bot Mode</h3>
 
-                    <label for="botMode">SELECT BOT MODE</label>
+                    <label for="botMode">Select Bot Mode</label>
 
                     <select id="botMode">
                         <option value="public">Public Mode</option>
@@ -591,6 +652,7 @@
                     </select>
 
                 </div>
+
 
                 <!-- AI AUTO REACTION -->
                 <div class="settings-card">
@@ -631,12 +693,11 @@
                     >
 
                 </div>
-                <!-- SYSTEM AUTOMATION -->
+
+                 <!-- SYSTEM AND GROUP AUTOMATION -->
                 <div class="settings-card">
 
-                    <h3 class="settings-section-title">
-                        ⚡ SYSTEM AUTOMATION ⚡
-                    </h3>
+                    <h3>⚡ SYSTEM AUTOMATION</h3>
 
                     <label>
                         <input type="checkbox" id="alwaysOnline">
@@ -724,9 +785,7 @@
                         ANTI-DELETE ON/OFF
                     </label>
 
-                    <label for="antiDeleteMode">
-                        MODE
-                    </label>
+                    <label for="antiDeleteMode">MODE</label>
 
                     <select id="antiDeleteMode">
                         <option value="inbox">in box</option>
@@ -734,9 +793,7 @@
                         <option value="all">all</option>
                     </select>
 
-                    <label for="antiDeleteAction">
-                        ACTION
-                    </label>
+                    <label for="antiDeleteAction">ACTION</label>
 
                     <select id="antiDeleteAction">
                         <option value="same-chat">same chat</option>
@@ -754,54 +811,48 @@
                         Anti bot ON/OFF
                     </label>
 
-                    <label for="antiBotAction">
-                        ACTION
-                    </label>
+                    <label for="antiBotAction">ACTION</label>
 
                     <select id="antiBotAction">
                         <option value="delete">Delete</option>
                         <option value="delete-kick">Delete+kick</option>
                     </select>
 
+                    <!-- GROUP AUTOMATION -->
+                    <h3>⚡ GROUP AUTOMATION</h3>
+
+                    <label for="groupAdmin">Admin Group</label>
+
+                    <input
+                        type="text"
+                        id="groupAdmin"
+                        placeholder="Group link ou nimero admin"
+                    >
+
+                    <label for="groupOpen">Ouverture</label>
+                    <input
+                        type="time"
+                        id="groupOpen"
+                    >
+
+                    <label for="groupClose">Fermeture</label>
+                    <input
+                        type="time"
+                        id="groupClose"
+                    >
+
+                    <label for="groupBio">Biographie</label>
+
+                    <textarea
+                        id="groupBio"
+                        rows="3"
+                        placeholder="Description / biographie gwoup la"
+                    ></textarea>
+
                 </div>
-                <!-- MANAGEMENT GROUP -->
-                <h3 class="settings-section-title">
-                    ⚡ MANAGEMENT GROUP ⚡
-                </h3>
-
-                <label for="groupAdmin">Admin Group</label>
-
-                <input
-                    type="text"
-                    id="groupAdmin"
-                    placeholder="Group link ou nimero admin"
-                >
-
-                <label for="groupOpen">Ouverture</label>
-
-                <input
-                    type="time"
-                    id="groupOpen"
-                >
-
-                <label for="groupClose">Fermeture</label>
-
-                <input
-                    type="time"
-                    id="groupClose"
-                >
-
-                <label for="groupBio">Biographie</label>
-
-                <textarea
-                    id="groupBio"
-                    rows="3"
-                    placeholder="Description / biographie gwoup la"
-                ></textarea>
 
                 <!-- SAVE BUTTON -->
                 <div class="settings-card">
-
                     <button
                         type="button"
                         class="primary-button"
@@ -811,7 +862,6 @@
                     </button>
 
                     <p id="settingsMessage" aria-live="polite"></p>
-
                 </div>
 
             </section>
@@ -821,7 +871,6 @@
             </footer>
 
         </main>
-
     </div>
 
     <!-- ORIGINAL SETTINGS JAVASCRIPT -->
@@ -892,6 +941,39 @@
 
         const disconnected =
             document.getElementById('accessDisconnected');
+
+        const connectedState =
+            document.getElementById('connectedState');
+
+        const disconnectedState =
+            document.getElementById('disconnectedState');
+
+        const liveConnectionStatus =
+            document.getElementById('connectionStatus');
+
+        function updateWhatsAppStatus(isConnected) {
+            if (!connectedState || !disconnectedState) return;
+
+            connectedState.classList.toggle('active', isConnected);
+            disconnectedState.classList.toggle('active', !isConnected);
+
+            connectedState.setAttribute('aria-current', isConnected ? 'true' : 'false');
+            disconnectedState.setAttribute('aria-current', !isConnected ? 'true' : 'false');
+        }
+
+        function syncWhatsAppStatus() {
+            if (!liveConnectionStatus) return;
+            const statusText = liveConnectionStatus.textContent || '';
+            updateWhatsAppStatus(statusText.includes('CONNECTED') && !statusText.includes('DEKONEKTE'));
+        }
+
+        if (liveConnectionStatus) {
+            new MutationObserver(syncWhatsAppStatus).observe(
+                liveConnectionStatus,
+                { childList: true, characterData: true, subtree: true }
+            );
+            syncWhatsAppStatus();
+        }
 
         function updateStatus(isConnected) {
 
@@ -964,7 +1046,7 @@
             const code =
                 codeInput.value.trim().toUpperCase();
 
-            if (!number || !code) {
+            if (!number || !code || !/^[A-HJ-NP-Z2-9]{6}$/i.test(code)) {
                 message.style.color = '#ff5252';
                 message.textContent = selected.bad;
                 return;
@@ -987,7 +1069,6 @@
                     credentials: 'same-origin',
                     cache: 'no-store',
                     body: JSON.stringify({
-                        number: number,
                         code: code
                     })
                 });
@@ -1029,10 +1110,13 @@
 
                 window.KING_DEMONS_SETTINGS_AUTHORIZED = true;
 
-                if (
-                    typeof window.initializeSettings === 'function'
-                ) {
-                    window.initializeSettings();
+                // Refresh protected data after access is granted without
+                // attaching duplicate click handlers or starting extra timers.
+                if (typeof window.loadSettings === 'function') {
+                    window.loadSettings();
+                }
+                if (typeof window.loadConnectionStatus === 'function') {
+                    window.loadConnectionStatus();
                 }
 
             } catch (error) {
