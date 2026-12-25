@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>KING DEMONS MD - Settings</title>
+    <title>PANNEL SETTING DEMONS MD</title>
 
     <link rel="stylesheet" href="/style.css">
 
@@ -417,7 +417,7 @@
 
                 <div>
                     <p class="welcome-label">CONTROL PANEL</p>
-                    <h1>Bot Settings</h1>
+                    <h1>PANNEL SETTING DEMONS MD</h1>
                 </div>
 
                 <div class="settings-top-actions">
@@ -456,37 +456,44 @@
                 <!-- GENERAL CONFIGURATION -->
                 <div class="settings-card">
 
-                    <h3 id="generalConfiguration">🤖 GENERAL CONFIGURATION</h3>
+                    <h3 id="generalConfiguration">📋 INFO BASIC</h3>
 
-                    <label for="botName">Bot Name</label>
+                    <label for="botName">BOT NAME</label>
                     <input
                         type="text"
                         id="botName"
                         placeholder="KING DEMONS MD"
+                        value="KING DEMONS MD"
                     >
 
-                    <label for="botLocation">Location</label>
+                    <label for="botLocation">LOCATION</label>
                     <input
                         type="text"
                         id="botLocation"
-                        placeholder="Haïti"
+                        placeholder="FRANCE"
+                        value="FRANCE"
                     >
 
-                    <label for="botOld">Bot Old</label>
+                    <label for="botOld">AGE</label>
                     <input
                         type="text"
                         id="botOld"
-                        placeholder="999"
+                        value="99+"
+                        placeholder="99+"
                     >
 
-                    <label for="botFooter">Bot Footer</label>
+                    <label for="botFooter">FOOTER</label>
                     <input
                         type="text"
                         id="botFooter"
-                        placeholder="DEMONS TECH"
+                        placeholder="KING DEMONS"
+                        value="KING DEMONS"
                     >
 
-                    <label for="botPrefix">Command Prefix</label>
+                    <label>VERSION</label>
+                    <input type="text" value="1.0.0" readonly>
+
+                    <label for="botPrefix">PREFIX</label>
                     <input
                         type="text"
                         id="botPrefix"
@@ -494,7 +501,7 @@
                         maxlength="5"
                     >
 
-                    <label for="botLanguage">Default Language</label>
+                    <label for="botLanguage">LANGUAGE</label>
 
                     <select id="botLanguage">
                         <option value="en">English</option>
@@ -574,6 +581,19 @@
                         ⚡ Auto Réact
                     </label>
 
+                    <!-- SYSTEM REACTION EMOJI LISTS -->
+                    <div class="automation-subsection">
+                        <h4>💖 STATUS REACT EMOJIS</h4>
+                        <label for="statusReactEmojis">MAXIMUM 40 EMOJIS</label>
+                        <textarea id="statusReactEmojis" class="wide-textarea" rows="3" maxlength="400" placeholder="❤️, 🔥, 😍, 💯"></textarea>
+                    </div>
+
+                    <div class="automation-subsection">
+                        <h4>⚡ AUTO REACT EMOJIS</h4>
+                        <label for="autoReactEmojis">MAXIMUM 40 EMOJIS</label>
+                        <textarea id="autoReactEmojis" class="wide-textarea" rows="3" maxlength="400" placeholder="❤️, 🔥, 😍, 💯"></textarea>
+                    </div>
+
                     <label class="switch-row">
                         <input type="checkbox" id="autoRead">
                         📖 Auto read
@@ -611,57 +631,48 @@
                     <textarea
                         id="excludedNumbers"
                         class="wide-textarea uppercase-input"
-                          rows="3"
+                        rows="3"
                         spellcheck="false"
                         placeholder="509XXXXXXXX, 1849XXXXXXXX"
                     ></textarea>
 
                     <!-- ANTI DELETE -->
-                    <h3>🗑️ ANTI-DELETE</h3>
+                    <h3>🗑️ ANTI DELETE</h3>
 
-                    <label class="switch-row">
-                        <input
-                            type="checkbox"
-                            id="antiDeleteEnabled"
-                        >
-                        ANTI-DELETE ON/OFF
+                    <label class="switch-row" for="antiDeleteEnabled">
+                        <span>ANTI DELETE ON/OFF</span>
+                        <input type="checkbox" id="antiDeleteEnabled">
                     </label>
 
                     <label for="antiDeleteMode">MODE</label>
-
                     <select id="antiDeleteMode">
-                        <option value="inbox">in box</option>
-                        <option value="group">Group</option>
-                        <option value="all">all</option>
+                        <option value="group">GROUP</option>
+                        <option value="private">PRIVE</option>
+                        <option value="all">ALL</option>
                     </select>
 
                     <label for="antiDeleteAction">ACTION</label>
-
                     <select id="antiDeleteAction">
-                        <option value="same-chat">same chat</option>
-                        <option value="owner">owner</option>
+                        <option value="same-chat">SAME CHAT</option>
+                        <option value="same-dm">SAME DM</option>
                     </select>
 
                     <!-- ANTI BOT -->
                     <h3>👾 ANTI BOT</h3>
 
-                    <label class="switch-row">
-                        <input
-                            type="checkbox"
-                            id="antiBotEnabled"
-                        >
-                        Anti bot ON/OFF
+                    <label class="switch-row" for="antiBotEnabled">
+                        <span>ANTI BOT ON/OFF</span>
+                        <input type="checkbox" id="antiBotEnabled">
                     </label>
 
                     <label for="antiBotAction">ACTION</label>
-
                     <select id="antiBotAction">
-                        <option value="delete">Delete</option>
-                        <option value="delete-kick">Delete+kick</option>
+                        <option value="delete">DELETE</option>
+                        <option value="delete-copy">DELETE+COPY</option>
                     </select>
 
                     <!-- GROUP AUTOMATION -->
-                    <h3>⚡ GROUP AUTOMATION</h3>
+                    <h3>👥 GROUP MANAGEMENT</h3>
 
                     <label for="groupAdmin">Admin Group</label>
 
@@ -683,15 +694,13 @@
                         id="groupClose"
                     >
 
-                    <label for="groupBio" class="field-label-uppercase">GROUP BIOGRAPHY</label>
-
-                    <textarea
-                        id="groupBio"
-                        class="wide-textarea"
-                        rows="4"
-                        maxlength="500"
-                        placeholder="ENTER GROUP BIOGRAPHY / DESCRIPTION"
-                    ></textarea>
+                    <label class="switch-row" for="groupBioEnabled">
+                        <span>🛡️ BIO GROUP — AUTO MODERATION</span>
+                        <input type="checkbox" id="groupBioEnabled">
+                    </label>
+                    <p class="access-intro">
+                        The bot checks each group's existing description and moderates messages that clearly violate its stated rules. The group description is never edited by this setting.
+                    </p>
 
                 </div>
 
