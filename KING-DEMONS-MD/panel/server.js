@@ -770,12 +770,74 @@ app.get("/api/session", (req, res) => {
     });
 });
 
+// WHATSAPP CONNECTION STATUS FOR THE AUTHENTICATED PANEL SESSION
+app.get("/api/bot-status", requirePanelAccess, (req, res) => {
+    try {
+        const sessionId = req.session?.isAdmin === true
+            ? "default"
+            : req.session.panelConnectionId;
+
+        const sock = connectionManager.getSocket(sessionId);
+        const user = sock?.user || null;
+        const sessionInfo = connectionManager.getAllSessions()
+            .find(item => String(item.id) === String(sessionId));
+        const jid = String(user?.id || req.session?.panelJid || "");
+        const number = (sessionInfo?.phoneNumber || jid.split("@")[0].split(":")[0])
+            .replace(/\D/g, "");
+        const connected = sessionInfo?.connected === true && Boolean(user?.id);
+
+        return res.json({
+            success: true,
+            connected,
+            userName: connected ? (user.name || user.notify || "WHATSAPP USER") : "",
+            number: connected ? number : ""
+        });
+    } catch (error) {
+        console.error("[PANEL] WhatsApp status error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to read WhatsApp status." });
+    }
+});
+
 // GET SETTINGS
 app.get("/api/settings", requirePanelAccess, (req, res) => {
     try {
         const sessionId = req.session?.isAdmin === true
             ? 'default'
             : req.session.panelConnectionId;
+
+        return res.json({
+            success: true,
+            settings: panelSettingsService.getSettings(sessionId)
+        });
+
+    } catch (error) {
+        console.error("[PANEL] Read settings error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to read settings."
+        });
+    }
+});
+
+// SAVE SETTINGS
+app.post("/api/settings", requirePanelAccess, (req, res) => {
+    try {
+        const sessionId = req.session?.isAdmin === true
+            ? 'default'
+            : req.session.panelConnectionId;
+
+        const result = panelSettingsService.saveSettings(
+            req.body || {},
+            sessionId
+        );
+
+        if (!result.success) {
+            return res.status(result.status || 400).json({
+                success: false,
+                message: result.message
+            });
+        }
 
         return res.json({
             success: true,
