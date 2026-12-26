@@ -1,3 +1,4 @@
+
 'use strict';
 
 require('dotenv').config();
@@ -52,7 +53,6 @@ async function startBot() {
     try {
         const config = require('./src/config');
 
-        // Find a writable fallback storage root
         let dataRoot = path.join(process.cwd(), 'data');
 
         try {
@@ -66,14 +66,38 @@ async function startBot() {
             await ensureWritableDirectory(dataRoot);
         }
 
-        // WhatsApp sessions
-        const sessionPath = await getWritableDirectory(
-            config.SESSION_PATH,
-            path.join(dataRoot, 'sessions'),
-            'WhatsApp sessions'
-        );
+        // WhatsApp session storage
+        let sessionPath;
+        const configuredSessionPath = process.env.SESSION_PATH;
 
-        // Panel settings, warnings and access records
+        if (configuredSessionPath && configuredSessionPath.trim()) {
+            sessionPath = path.resolve(configuredSessionPath.trim());
+
+            try {
+                await ensureWritableDirectory(sessionPath);
+            } catch (error) {
+                throw new Error(
+                    `SESSION_PATH pa aksesib (${sessionPath}). ` +
+                    'Verifye si Persistent Disk la monte sou chemen sa a. ' +
+                    `Detay: ${error.code || error.message}`
+                );
+            }
+        } else if (process.env.NODE_ENV === 'production') {
+            throw new Error(
+                'SESSION_PATH obligatwa an production. ' +
+                'Mete l sou chemen Persistent Disk la, pa egzanp /var/data/sessions.'
+            );
+        } else {
+            sessionPath = await getWritableDirectory(
+                config.SESSION_PATH,
+                path.join(dataRoot, 'sessions'),
+                'WhatsApp sessions (local development)'
+            );
+        }
+
+        console.log(`[STORAGE] WhatsApp sessions: ${sessionPath}`);
+
+        // Panel storage
         const panelDataPath = await getWritableDirectory(
             process.env.PANEL_DATA_DIR,
             path.join(dataRoot, 'panel'),
@@ -99,9 +123,6 @@ async function startBot() {
             await ensureWritableDirectory(dataRoot);
         }
 
-        // IMPORTANT:
-        // Update BOTH config and environment variables.
-        // Other services read process.env directly.
         config.SESSION_PATH = sessionPath;
 
         process.env.SESSION_PATH = sessionPath;
@@ -113,7 +134,6 @@ async function startBot() {
         console.log('🚀 DEMONS-TECH');
         console.log('====================================');
 
-        // Verify panel security settings
         const panelPassword = process.env.PANEL_PASSWORD;
         const sessionSecret = process.env.PANEL_SESSION_SECRET;
 
