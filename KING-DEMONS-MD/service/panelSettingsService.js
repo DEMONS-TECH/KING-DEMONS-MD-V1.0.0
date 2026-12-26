@@ -33,6 +33,18 @@ function getEnum(value, allowed, fallback) {
     return allowed.includes(value) ? value : fallback;
 }
 
+function cleanEmojiList(value, fallback = []) {
+    if (!Array.isArray(value)) {
+        return fallback;
+    }
+
+    return value
+        .filter(item => typeof item === 'string')
+        .map(item => item.trim())
+        .filter(Boolean)
+        .slice(0, 40);
+}
+
 function validateSettings(settings) {
     if (!settings.botName) {
         return 'Bot name is required.';
@@ -96,8 +108,6 @@ function saveSettings(body = {}, sessionId = 'default') {
             ? automationInput.antiBot
             : {};
 
-        const cooldown = Number(reactionInput.cooldown);
-
         const cleanSettings = {
             ...current,
 
@@ -138,17 +148,11 @@ function saveSettings(body = {}, sessionId = 'default') {
                 current.mode
             ),
 
-            /*
-             * OWNER DATA IS KEPT FOR BACKEND COMPATIBILITY.
-             * The panel must not allow changing it as bot identity.
-             */
+            // OWNER DATA
             ownerName: current.ownerName,
             ownerNumber: current.ownerNumber,
 
-            /*
-             * Only the editable brand text is stored here.
-             * Panel footer appearance remains independent.
-             */
+            // BOT FOOTER
             botFooter: getString(
                 body.botFooter,
                 current.botFooter,
@@ -170,21 +174,19 @@ function saveSettings(body = {}, sessionId = 'default') {
                     currentReaction.mode || 'ai'
                 ),
 
-                cooldown: Number.isFinite(cooldown)
-                    ? Math.min(60000, Math.max(1000, cooldown))
-                    : currentReaction.cooldown || 3000,
+                // KEEP OLD COOLDOWN FOR BACKEND COMPATIBILITY
+                cooldown: currentReaction.cooldown || 3000,
 
-                statusEmojis: Array.isArray(reactionInput.statusEmojis)
-                    ? reactionInput.statusEmojis
-                        .filter(item => typeof item === 'string')
-                        .slice(0, 40)
-                    : currentReaction.statusEmojis || [],
+                statusEmojis: cleanEmojiList(
+                    reactionInput.statusEmojis,
+                    currentReaction.statusEmojis || []
+                ),
 
-                autoEmojis: Array.isArray(reactionInput.autoEmojis)
-                    ? reactionInput.autoEmojis
-                        .filter(item => typeof item === 'string')
-                        .slice(0, 40)
-                    : currentReaction.autoEmojis || []
+                // RANDOM REACTION EMOJIS
+                autoEmojis: cleanEmojiList(
+                    reactionInput.autoEmojis,
+                    currentReaction.autoEmojis || []
+                )
             },
 
             // SYSTEM AUTOMATION
@@ -319,16 +321,12 @@ function saveSettings(body = {}, sessionId = 'default') {
                     100
                 ),
 
-                /*
-                 * BIO GROUP is not a field for editing
-                 * the WhatsApp group description.
-                 * Its actual moderation service will read
-                 * the group's existing description.
-                 *
-                 * Keep the existing value until the
-                 * matching panel control is connected.
-                 */
-                groupBio: currentAutomation.groupBio || ''
+                // GROUP BIOGRAPHY
+                groupBio: getString(
+                    automationInput.groupBio,
+                    currentAutomation.groupBio || '',
+                    500
+                )
             }
         };
 
@@ -342,11 +340,6 @@ function saveSettings(body = {}, sessionId = 'default') {
             };
         }
 
-        /*
-         * IMPORTANT:
-         * sessionId is passed to the store.
-         * Every WhatsApp session gets its own settings.json.
-         */
         const savedSettings = settingsStore.writeSettings(
             cleanSettings,
             sessionId
