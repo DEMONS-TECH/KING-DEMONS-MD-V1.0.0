@@ -880,32 +880,34 @@
                         <option value="delete-copy">DELETE+COPY</option>
                     </select>
 
-                    <!-- GROUP AUTOMATION -->
-                    <h3>👥 GROUP MANAGEMENT</h3>
+<!-- GROUP AUTOMATION -->
+<h3>👥 GROUP MANAGEMENT</h3>
 
-                    <label for="groupAdmin">Admin Group</label>
+<label for="groupAdmin">Admin Group</label>
+<input
+    type="text"
+    id="groupAdmin"
+    placeholder="Group link ou nimero admin"
+>
 
-                    <input
-                        type="text"
-                        id="groupAdmin"
-                        placeholder="Group link ou nimero admin"
-                    >
+<label for="groupOpen">Ouverture</label>
+<input
+    type="time"
+    id="groupOpen"
+>
 
-                    <label for="groupOpen">Ouverture</label>
-                    <input
-                        type="time"
-                        id="groupOpen"
-                    >
+<label for="groupClose">Fermeture</label>
+<input
+    type="time"
+    id="groupClose"
+>
 
-                    <label for="groupClose">Fermeture</label>
-                    <input
-                        type="time"
-                        id="groupClose"
-                    >
-
-                    <label class="switch-row" for="groupBioEnabled">
-                        <span>🛡️ BIO GROUP — AUTO MODERATION</span>
-                        <input type="checkbox" id="groupBioEnabled">
+<label for="groupBio">📝 GROUP BIOGRAPHY</label>
+<textarea
+    id="groupBio"
+    rows="5"
+    placeholder="Ekri biyografi gwoup la isit la..."
+></textarea>
                     </label>
                     <p class="access-intro">
                         The bot checks each group's existing description and moderates messages that clearly violate its stated rules. The group description is never edited by this setting.
