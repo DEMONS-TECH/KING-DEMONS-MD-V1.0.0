@@ -83,18 +83,21 @@ normalizeId(sessionId = this.defaultSessionId) {
         return session;
     }
 
-    async getStoredSessionIds() {
-        await this.initialize();
+async getStoredSessionIds() {
+    await this.initialize();
 
-        const entries = await fs.promises.readdir(
-            this.basePath,
-            { withFileTypes: true }
-        );
+    const entries = await fs.promises.readdir(
+        this.basePath,
+        { withFileTypes: true }
+    );
 
-        return entries
-            .filter(entry => entry.isDirectory())
-            .map(entry => this.normalizeId(entry.name));
-    }
+    return entries
+        .filter(entry =>
+            entry.isDirectory() &&
+            /^[a-zA-Z0-9_-]{1,64}$/.test(entry.name)
+        )
+        .map(entry => entry.name);
+}
 
     async loadAllSessions() {
         const ids = await this.getStoredSessionIds();
