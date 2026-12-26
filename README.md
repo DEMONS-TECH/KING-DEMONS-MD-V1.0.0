@@ -1,216 +1,136 @@
-
 <p align="center">
-  <img src="./king-demons.png" alt="KING DEMONS MD Bot Logo"/>
-</p>
-
-<h1 align="center">
-  <strong>👑 KING DEMONS MD</strong>
-</h1>
-
-<p align="center">
-  <strong>VERSION 1.0.0</strong>
-</p>
-
-<p align="center">
-  <strong>By DEMONS-TECH</strong>
-</p>
-
-<p align="center">
+  <img src="./king-demons.png" alt="KING DEMONS MD Logo"/>
+</p><h1 align="center">👑 KING DEMONS MD</h1><p align="center">
+  <strong>VERSION 1.0.0</strong><br/>
+  Developed by <strong>DEMONS-TECH</strong>
+</p><p align="center">
   <strong>WhatsApp Multi-Functional Automation Bot</strong>
-</p>
-
-<p align="center">
+</p><p align="center">
   <img src="https://img.shields.io/badge/Powerful-E53935?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Intelligent-1565C0?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Secure-2E7D32?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Modern-2E7D32?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Multi--Language-7B1FA2?style=for-the-badge" />
-</p>
-
----
+</p>---
 
 📌 ABOUT THE PROJECT
 
-KING DEMONS MD is a WhatsApp automation project developed by DEMONS-TECH, focused on intelligent automation, AI assistance, group management, and useful WhatsApp tools.
+KING DEMONS MD is a multifunctional WhatsApp automation bot developed by DEMONS-TECH.
 
-The project is designed to provide a structured, multilingual, and user-friendly experience.
+The project combines automation, artificial intelligence, group management, status interactions, media utilities, and a modern web control panel.
 
-Version 1.0.0 is the starter release. Additional features are planned for future updates.
+Designed with a modular architecture, KING DEMONS MD aims to provide a practical and organized WhatsApp experience.
 
 ✨ FEATURES
 
 Feature| Description
-🔗 Pairing Code| Connect WhatsApp using Baileys
-🗄️ Database| PostgreSQL integration
-👤 User System| Individual user records
-🌍 Languages| English, French and Spanish
-🎟️ Referral System| Generate and redeem referral codes
+🔗 WhatsApp Connection| Connect using a pairing code
+💾 Multi-Session| Support for multiple WhatsApp sessions
 🤖 AI Assistant| AI-powered conversations
-💬 Chat History| Separate conversation history per user
-🛡️ Rate Limiting| Basic usage protection
-👥 Group Management| Group administration commands
-🔄 Reconnection| Automatic reconnection handling
-🚀 Deployment| Railway deployment support
+💬 Chat Management| Conversation management
+🌍 Multi-Language| Multilingual support
+🎵 Media Tools| Multimedia utilities
+👥 Group Management| Group administration
+🛡️ Protection| Group moderation features
+👁️ Status Tools| Status-related automation
+❤️ Auto Reaction| Automated reactions
+⚙️ Settings| Bot customization
+🖥️ Web Panel| Modern control interface
+🔄 Reconnection| Connection recovery support
 
 🌍 SUPPORTED LANGUAGES
 
 - 🇺🇸 English
 - 🇫🇷 Français
 - 🇪🇸 Español
+- 🇭🇹 Kreyòl Ayisyen (where supported)
 
-🧰 REQUIREMENTS
+🧰 TECHNOLOGY STACK
 
-Before installing KING DEMONS MD, make sure you have:
-
-- Node.js 20 or newer
-- PostgreSQL database
-- Git
-- WhatsApp account supporting linked devices
-- Railway account (for cloud deployment)
-
-⚙️ INSTALLATION
-
-1. Clone the repository
-
-git clone https://github.com/DEMONS-TECH/KING-DEMONS-MD-V1.0.0.git
-cd KING-DEMONS-MD-V1.0.0/KING-DEMONS-MD
-
-2. Configure environment variables
-
-Copy ".env.example" to ".env" and configure:
-
-DATABASE_URL=your_postgresql_database_url
-PHONE_NUMBER=509XXXXXXXX
-OWNER_NUMBER=509XXXXXXXX
-BOT_PREFIX=.
-OPENAI_API_KEY=your_openai_api_key
-
-Note: Use international phone number format without "+" or spaces.
-
-3. Install dependencies
-
-npm install
-
-4. Start the bot
-
-npm start
-
-Follow the pairing instructions displayed in the terminal.
-
-On WhatsApp, go to:
-
-Settings → Linked Devices → Link a Device
-
-Enter the pairing code when requested.
-
-🚀 RAILWAY DEPLOYMENT
-
-1. Push your repository to GitHub.
-2. Create a new project on Railway.
-3. Deploy your GitHub repository.
-4. Set the Root Directory to:
-
-/KING-DEMONS-MD
-
-5. Add a PostgreSQL database.
-6. Configure the required environment variables.
-7. Create a persistent Railway Volume mounted at:
-
-/app/sessions
-
-8. Deploy the application.
-9. Complete WhatsApp pairing.
-
-Important: Persistent session storage is required to preserve the WhatsApp connection across deployments.
+- Node.js — JavaScript runtime
+- Baileys — WhatsApp Web connectivity
+- Express.js — Web application framework
+- Artificial Intelligence — AI-powered features
+- FFmpeg — Multimedia processing
+- Docker — Containerization
 
 📱 BOT COMMANDS
 
-Command| Description
-".menu"| Display the main menu
-".help"| Show available commands
-".ping"| Check bot response
-".lang en"| Set English
-".lang fr"| Set French
-".lang es"| Set Spanish
-".settings"| Open settings
-".referral"| Generate referral information
-".redeem CODE"| Redeem a referral code
-".ai question"| Ask the AI assistant
-".clearai"| Clear AI conversation history
+KING DEMONS MD includes commands for different categories:
 
-👥 GROUP ADMINISTRATION
+Category| Description
+General| Menu, help and bot information
+AI| AI conversations
+Media| Multimedia utilities
+Groups| Group administration
+Status| Status-related features
+Settings| Bot configuration
+Protection| Group moderation
 
-Command| Description
-".close"| Close the group
-".open"| Open the group
-".promote"| Promote a member
-".demote"| Demote an administrator
-".kick"| Remove a member
+Available commands may vary depending on the installed modules and permissions.
 
-Note: Some commands require administrator permissions.
+🖥️ WEB CONTROL PANEL
 
-🛠️ FUTURE DEVELOPMENT
+KING DEMONS MD includes a web-based control panel designed to provide a convenient interface for managing bot features and settings.
 
-The following features are planned but are not included in the current starter version:
+🚀 DEPLOYMENT
 
-- Video and music downloading integrations
-- WhatsApp status downloader
-- Deleted-message archive
-- View Once media tools
-- Sticker creation and conversion
-- Audio conversion
-- Speech-to-text
-- Text-to-speech
-- Live football scores
-- Advanced anti-link and anti-tag protection
-- Welcome and goodbye messages
-- Interactive connection and settings interfaces
-- Advanced monitoring, backups and automated tests
+KING DEMONS MD is designed to support compatible Node.js hosting environments and Docker-based deployment.
 
 📂 PROJECT STRUCTURE
 
-KING-DEMONS-MD-V1.0.0/
+KING-DEMONS-MD/
 │
 ├── README.md
-├── demons-tech-logo.png
+├── package.json
+├── dockerfile
 │
-└── KING-DEMONS-MD/
-    ├── .gitignore
-    ├── package.json
-    ├── .env.example
-    ├── Dockerfile
-    │
-    ├── src/
-    │   ├── index.js
-    │   ├── config/
-    │   ├── database/
-    │   ├── commands/
-    │   ├── handlers/
-    │   └── utils/
-    │
-    └── sessions/
+├── assets/
+│
+├── commands/
+│
+├── panel/
+│   └── public/
+│
+├── service/
+│
+├── src/
+│
+└── sessions/
 
-🔐 SECURITY & RESPONSIBLE USE
+🛠️ PROJECT OBJECTIVES
 
-- Never publish your ".env" file.
-- Never expose WhatsApp session files or credentials.
-- Never share pairing codes or API keys.
-- Keep sensitive configuration private.
-- Avoid unsolicited bulk messaging.
-- Configure database backups and application monitoring.
+- Provide useful WhatsApp automation tools.
+- Improve group management.
+- Integrate artificial intelligence.
+- Offer a modern control interface.
+- Support modular development.
+- Improve the overall user experience.
 
-WhatsApp Compatibility: Baileys uses an unofficial WhatsApp Web protocol. WhatsApp changes may affect compatibility. For business-critical deployments, consider evaluating the official WhatsApp Business Platform.
+🔮 FUTURE DEVELOPMENT
+
+KING DEMONS MD is designed to evolve through future improvements, including:
+
+- Additional AI capabilities.
+- More multimedia utilities.
+- Improved automation.
+- Additional language support.
+- Enhanced user interface.
+- New group management features.
+- Performance improvements.
 
 👨‍💻 DEVELOPER
 
 <p align="center">
   <strong>DEMONS-TECH</strong>
 </p><p align="center">
-  <strong>Software Engineering • Artificial Intelligence • Automation • Technology</strong>
+  Software Engineering • Artificial Intelligence • Automation • Technology
 </p>⚖️ DISCLAIMER
 
 KING DEMONS MD is an independent project. It is not affiliated with, authorized, maintained, sponsored, or officially endorsed by WhatsApp or Meta.
 
-Use this software responsibly and respect WhatsApp's terms and applicable laws.
+This project uses Baileys, an unofficial WhatsApp Web library. Compatibility may change as WhatsApp updates its services.
+
+Users are responsible for using this software in accordance with applicable laws and platform terms.
 
 ---
 
