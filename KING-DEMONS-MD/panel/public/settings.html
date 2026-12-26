@@ -231,25 +231,219 @@
             }
         }
 
-        .settings-top-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-        .back-button, .connection-logout { border:1px solid #b77900; background:#b77900; color:#fff; border-radius:8px; padding:11px 14px; font-weight:800; cursor:pointer; }
-        .connection-actions { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin:8px 0 14px; }
-        .connection-state { display:inline-flex; align-items:center; justify-content:center; padding:10px 13px; border:1px solid #444; border-radius:8px; background:#171717; color:#888; opacity:.65; font-size:12px; font-weight:800; }
-        .connection-state.active.connected { background:#075b36; border-color:#00c875; color:#fff; opacity:1; }
-        .connection-state.active.disconnected { background:#76151b; border-color:#e50914; color:#fff; opacity:1; }
-        .connection-logout { background:#171717; border-color:#444; color:#888; opacity:.65; }
-        .connection-logout.active { background:#b77900; border-color:#ffb000; color:#fff; opacity:1; }
-        .connection-logout:disabled { cursor:not-allowed; }
-        .user-session-info { margin-top:14px; padding:12px; border:1px solid rgba(255,255,255,.12); border-radius:9px; background:rgba(0,0,0,.2); }
-        .user-session-info p { margin:6px 0; overflow-wrap:anywhere; }
-        .user-session-info strong, .field-label-uppercase { text-transform:uppercase; letter-spacing:.04em; }
-        .switch-row, .settings-card label:has(input[type="checkbox"]) { display:flex !important; flex-direction:row-reverse; justify-content:space-between; align-items:center; gap:14px; width:100%; box-sizing:border-box; }
-        .switch-row input[type=checkbox] { order:2; flex:0 0 auto; margin:0 2px 0 auto !important; }
-        .wide-textarea { display:block; width:100%; min-height:90px; box-sizing:border-box; resize:vertical; line-height:1.5; padding:12px; border-radius:9px; }
-        .uppercase-input { text-transform:uppercase; }
-        .automation-subsection { margin:14px 0 20px; padding:14px; border:1px solid rgba(255,255,255,.12); border-radius:10px; }
-        .automation-subsection h4 { margin:0 0 14px; }
-        @media(max-width:520px) { .connection-actions { gap:6px; } .connection-state,.connection-logout { padding:9px 8px; font-size:10px; } .access-topbar { gap:8px; } }
+ .settings-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.back-button,
+.connection-logout {
+    border: 1px solid #b77900;
+    background: #b77900;
+    color: #fff;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.connection-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin: 8px 0 14px;
+}
+
+.connection-state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 13px;
+    border: 1px solid #444;
+    border-radius: 8px;
+    background: #171717;
+    color: #888;
+    opacity: .65;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.connection-state.active.connected {
+    background: #075b36;
+    border-color: #00c875;
+    color: #fff;
+    opacity: 1;
+}
+
+.connection-state.active.disconnected {
+    background: #76151b;
+    border-color: #e50914;
+    color: #fff;
+    opacity: 1;
+}
+
+.connection-logout {
+    background: #171717;
+    border-color: #444;
+    color: #888;
+    opacity: .65;
+}
+
+.connection-logout.active {
+    background: #b77900;
+    border-color: #ffb000;
+    color: #fff;
+    opacity: 1;
+}
+
+.connection-logout:disabled {
+    cursor: not-allowed;
+}
+
+.user-session-info {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 9px;
+    background: rgba(0,0,0,.2);
+}
+
+.user-session-info p {
+    margin: 6px 0;
+    overflow-wrap: anywhere;
+}
+
+.user-session-info strong,
+.field-label-uppercase {
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+/* SWITCH ROW - TEXT LEFT, SWITCH RIGHT */
+.switch-row,
+.settings-card label:has(input[type="checkbox"]) {
+    display: flex !important;
+    flex-direction: row-reverse !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 14px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* ON / OFF SWITCH */
+.switch-row input[type="checkbox"],
+.settings-card label:has(input[type="checkbox"]) input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    display: inline-block;
+    flex: 0 0 58px;
+    width: 58px;
+    min-width: 58px;
+    height: 30px;
+    margin: 0 0 0 auto !important;
+    padding: 0;
+    border: 1px solid #555;
+    border-radius: 30px;
+    background: #383838;
+    cursor: pointer;
+    outline: none;
+    transition: background .25s, border-color .25s;
+}
+
+/* SWITCH CIRCLE */
+.switch-row input[type="checkbox"]::before,
+.settings-card label:has(input[type="checkbox"]) input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .25s;
+}
+
+/* OFF TEXT */
+.switch-row input[type="checkbox"]::after,
+.settings-card label:has(input[type="checkbox"]) input[type="checkbox"]::after {
+    content: "OFF";
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #fff;
+    font-size: 8px;
+    font-weight: 800;
+}
+
+/* ON STATE */
+.switch-row input[type="checkbox"]:checked,
+.settings-card label:has(input[type="checkbox"]) input[type="checkbox"]:checked {
+    background: #16834a;
+    border-color: #20c875;
+}
+
+/* MOVE CIRCLE TO RIGHT */
+.switch-row input[type="checkbox"]:checked::before,
+.settings-card label:has(input[type="checkbox"]) input[type="checkbox"]:checked::before {
+    transform: translateX(28px);
+}
+
+/* ON TEXT */
+.switch-row input[type="checkbox"]:checked::after,
+.settings-card label:has(input[type="checkbox"]) input[type="checkbox"]:checked::after {
+    content: "ON";
+    left: 7px;
+    right: auto;
+}
+
+.wide-textarea {
+    display: block;
+    width: 100%;
+    min-height: 90px;
+    box-sizing: border-box;
+    resize: vertical;
+    line-height: 1.5;
+    padding: 12px;
+    border-radius: 9px;
+}
+
+.uppercase-input {
+    text-transform: uppercase;
+}
+
+.automation-subsection {
+    margin: 14px 0 20px;
+    padding: 14px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 10px;
+}
+
+.automation-subsection h4 {
+    margin: 0 0 14px;
+}
+
+@media(max-width:520px) {
+    .connection-actions {
+        gap: 6px;
+    }
+
+    .connection-state,
+    .connection-logout {
+        padding: 9px 8px;
+        font-size: 10px;
+    }
+
+    .access-topbar {
+        gap: 8px;
+    }
+}
 
         /* PROFESSIONAL SETTINGS PRESENTATION — preserves original KING DEMONS background */
         .settings-container { width:100%; max-width:1040px; margin:0 auto 22px; }
