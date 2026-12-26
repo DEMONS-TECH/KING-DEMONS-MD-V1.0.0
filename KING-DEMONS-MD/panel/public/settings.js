@@ -19,9 +19,11 @@ const ids = [
     "ownerName",
     "ownerNumber",
     "botMode",
+
     "autoReactionEnabled",
     "autoReactionMode",
-    "autoReactionCooldown",
+    "autoReactionEmojis",
+
     "alwaysOnline",
     "fakeTyping",
     "fakeRecording",
@@ -35,11 +37,14 @@ const ids = [
     "antiBug",
     "antiCall",
     "excludedNumbers",
+
     "antiDeleteEnabled",
     "antiDeleteMode",
     "antiDeleteAction",
+
     "antiBotEnabled",
     "antiBotAction",
+
     "groupAdmin",
     "groupOpen",
     "groupClose",
@@ -71,11 +76,30 @@ function getChecked(id) {
 }
 
 function setValue(id, value, fallback = "") {
-    if (el[id]) el[id].value = value ?? fallback;
+    if (el[id]) {
+        el[id].value = value ?? fallback;
+    }
 }
 
 function setChecked(id, value) {
-    if (el[id]) el[id].checked = value === true;
+    if (el[id]) {
+        el[id].checked = value === true;
+    }
+}
+
+function parseEmojiList(value) {
+    if (typeof value !== "string") {
+        return [];
+    }
+
+    return [
+        ...new Set(
+            value
+                .split(/[,،\n]+/)
+                .map(item => item.trim())
+                .filter(Boolean)
+        )
+    ].slice(0, 40);
 }
 
 function showSettingsMessage(message, success = false) {
@@ -101,45 +125,75 @@ function getSettingsData() {
         ownerNumber: getValue("ownerNumber").trim(),
         mode: getValue("botMode"),
 
+        // AUTO REACTION
         autoReaction: {
             enabled: getChecked("autoReactionEnabled"),
-            mode: getValue("autoReactionMode", "ai"),
-            cooldown: Number(
-                getValue("autoReactionCooldown", 3000)
-            ) || 3000
+
+            mode: getValue(
+                "autoReactionMode",
+                "ai"
+            ),
+
+            autoEmojis: parseEmojiList(
+                getValue("autoReactionEmojis")
+            )
         },
 
+        // SYSTEM AUTOMATION
         automation: {
             alwaysOnline: getChecked("alwaysOnline"),
             fakeTyping: getChecked("fakeTyping"),
             fakeRecording: getChecked("fakeRecording"),
+
             statusSeen: getChecked("statusSeen"),
             statusReact: getChecked("statusReact"),
             statusReply: getChecked("statusReply"),
+
             autoReact: getChecked("autoReact"),
             autoRead: getChecked("autoRead"),
-            excludedNumbers: getValue("excludedNumbers").trim(),
+
+            excludedNumbers: getValue(
+                "excludedNumbers"
+            ).trim(),
+
             antiSpam: getChecked("antiSpam"),
 
+            // ANTI DELETE
             antiDelete: {
                 enabled: getChecked("antiDeleteEnabled"),
-                mode: getValue("antiDeleteMode", "all"),
-                action: getValue("antiDeleteAction", "same-chat")
+
+                mode: getValue(
+                    "antiDeleteMode",
+                    "all"
+                ),
+
+                action: getValue(
+                    "antiDeleteAction",
+                    "same-chat"
+                )
             },
 
             antiLink: getChecked("antiLink"),
 
+            // ANTI BOT
             antiBot: {
                 enabled: getChecked("antiBotEnabled"),
-                action: getValue("antiBotAction", "delete")
+
+                action: getValue(
+                    "antiBotAction",
+                    "delete"
+                )
             },
 
             antiBug: getChecked("antiBug"),
             antiCall: getChecked("antiCall"),
 
+            // GROUP MANAGEMENT
             groupAdmin: getValue("groupAdmin").trim(),
             groupOpen: getValue("groupOpen"),
             groupClose: getValue("groupClose"),
+
+            // GROUP BIOGRAPHY
             groupBio: getValue("groupBio").trim()
         }
     };
@@ -167,34 +221,48 @@ async function loadSettings() {
 
         const data = result.settings;
 
-        /* GENERAL CONFIGURATION */
+        // GENERAL CONFIGURATION
+        setValue(
+            "botName",
+            data.botName,
+            "KING DEMONS MD V1.0.0"
+        );
 
-        setValue("botName", data.botName, "KING DEMONS MD V1.0.0");
         setValue("botLocation", data.location, "Haïti");
         setValue("botOld", data.botOld, "999");
         setValue("botFooter", data.botFooter, "KING DEMONS");
         setValue("botPrefix", data.prefix, ".");
         setValue("botLanguage", data.language, "en");
 
-        /* OWNER CONFIGURATION */
-
+        // OWNER CONFIGURATION
         setValue("ownerName", data.ownerName, "DEMONS-TECH");
         setValue("ownerNumber", data.ownerNumber);
 
-        /* BOT MODE */
-
+        // BOT MODE
         setValue("botMode", data.mode, "public");
 
-        /* AUTO REACTION */
-
+        // AUTO REACTION
         const reaction = data.autoReaction || {};
 
-        setChecked("autoReactionEnabled", reaction.enabled);
-        setValue("autoReactionMode", reaction.mode, "ai");
-        setValue("autoReactionCooldown", reaction.cooldown, 3000);
+        setChecked(
+            "autoReactionEnabled",
+            reaction.enabled
+        );
 
-        /* SYSTEM AUTOMATION */
+        setValue(
+            "autoReactionMode",
+            reaction.mode,
+            "ai"
+        );
 
+        setValue(
+            "autoReactionEmojis",
+            Array.isArray(reaction.autoEmojis)
+                ? reaction.autoEmojis.join(", ")
+                : ""
+        );
+
+        // SYSTEM AUTOMATION
         const automation = data.automation || {};
 
         const automationToggles = [
@@ -216,36 +284,64 @@ async function loadSettings() {
             setChecked(key, automation[key]);
         });
 
-        /* EXCLUDED NUMBERS */
+        // EXCLUDED NUMBERS
+        setValue(
+            "excludedNumbers",
+            automation.excludedNumbers
+        );
 
-        setValue("excludedNumbers", automation.excludedNumbers);
-
-        /* ANTI DELETE */
-
+        // ANTI DELETE
         const antiDelete = automation.antiDelete || {};
 
-        setChecked("antiDeleteEnabled", antiDelete.enabled);
-        setValue("antiDeleteMode", antiDelete.mode, "all");
-        setValue("antiDeleteAction", antiDelete.action, "same-chat");
+        setChecked(
+            "antiDeleteEnabled",
+            antiDelete.enabled
+        );
 
-        /* ANTI BOT */
+        setValue(
+            "antiDeleteMode",
+            antiDelete.mode,
+            "all"
+        );
 
+        setValue(
+            "antiDeleteAction",
+            antiDelete.action,
+            "same-chat"
+        );
+
+        // ANTI BOT
         const antiBot = automation.antiBot || {};
 
-        setChecked("antiBotEnabled", antiBot.enabled);
-        setValue("antiBotAction", antiBot.action, "delete");
+        setChecked(
+            "antiBotEnabled",
+            antiBot.enabled
+        );
 
-        /* GROUP AUTOMATION */
+        setValue(
+            "antiBotAction",
+            antiBot.action,
+            "delete"
+        );
 
+        // GROUP MANAGEMENT
         setValue("groupAdmin", automation.groupAdmin);
         setValue("groupOpen", automation.groupOpen);
         setValue("groupClose", automation.groupClose);
+
+        // GROUP BIOGRAPHY
         setValue("groupBio", automation.groupBio);
 
-        showSettingsMessage("Settings loaded successfully.", true);
+        showSettingsMessage(
+            "Settings loaded successfully.",
+            true
+        );
 
     } catch (error) {
-        console.error("[KING DEMONS] Load settings error:", error);
+        console.error(
+            "[KING DEMONS] Load settings error:",
+            error
+        );
 
         showSettingsMessage(
             "Settings could not be loaded: " + error.message
@@ -286,34 +382,69 @@ async function loadConnectionStatus() {
         }
 
         if (el.userName) {
-            el.userName.textContent = result.userName || "NOT AVAILABLE";
+            el.userName.textContent =
+                result.userName || "NOT AVAILABLE";
         }
 
         if (el.userNumber) {
-            el.userNumber.textContent = result.number || "NOT AVAILABLE";
+            el.userNumber.textContent =
+                result.number || "NOT AVAILABLE";
         }
 
         if (el.connectedState) {
-            el.connectedState.classList.toggle("active", connected);
-            el.connectedState.classList.toggle("connected", connected);
+            el.connectedState.classList.toggle(
+                "active",
+                connected
+            );
+
+            el.connectedState.classList.toggle(
+                "connected",
+                connected
+            );
         }
 
         if (el.disconnectedState) {
-            el.disconnectedState.classList.toggle("active", !connected);
-            el.disconnectedState.classList.toggle("disconnected", !connected);
+            el.disconnectedState.classList.toggle(
+                "active",
+                !connected
+            );
+
+            el.disconnectedState.classList.toggle(
+                "disconnected",
+                !connected
+            );
         }
 
     } catch (error) {
-        console.error("[KING DEMONS] Connection status error:", error);
+        console.error(
+            "[KING DEMONS] Connection status error:",
+            error
+        );
 
-        el.connectionStatus.textContent = "⚠️ STATUS UNAVAILABLE";
+        el.connectionStatus.textContent =
+            "⚠️ STATUS UNAVAILABLE";
 
-        if (el.connectedNumber) el.connectedNumber.textContent = "📱";
-        if (el.userName) el.userName.textContent = "NOT AVAILABLE";
-        if (el.userNumber) el.userNumber.textContent = "NOT AVAILABLE";
+        if (el.connectedNumber) {
+            el.connectedNumber.textContent = "📱";
+        }
 
-        el.connectedState?.classList.remove("active", "connected");
-        el.disconnectedState?.classList.remove("active", "disconnected");
+        if (el.userName) {
+            el.userName.textContent = "NOT AVAILABLE";
+        }
+
+        if (el.userNumber) {
+            el.userNumber.textContent = "NOT AVAILABLE";
+        }
+
+        el.connectedState?.classList.remove(
+            "active",
+            "connected"
+        );
+
+        el.disconnectedState?.classList.remove(
+            "active",
+            "disconnected"
+        );
     }
 }
 
@@ -322,47 +453,52 @@ async function loadConnectionStatus() {
 async function saveSettings() {
     const settings = getSettingsData();
 
-    /* REQUIRED FIELDS */
-
+    // REQUIRED FIELDS
     if (!settings.botName || !settings.prefix) {
-        showSettingsMessage("Bot name and prefix are required.");
+        showSettingsMessage(
+            "Bot name and prefix are required."
+        );
         return;
     }
 
-    /* REACTION VALIDATION */
-
+    // REACTION VALIDATION
     if (!["ai", "random"].includes(settings.autoReaction.mode)) {
-        showSettingsMessage("Invalid auto reaction mode.");
+        showSettingsMessage(
+            "Invalid auto reaction mode."
+        );
         return;
     }
 
-    /* ANTI DELETE VALIDATION */
-
+    // ANTI DELETE VALIDATION
     if (!["private", "group", "all"].includes(
         settings.automation.antiDelete.mode
     )) {
-        showSettingsMessage("Invalid Anti-Delete mode.");
+        showSettingsMessage(
+            "Invalid Anti-Delete mode."
+        );
         return;
     }
 
     if (!["same-chat", "same-dm"].includes(
         settings.automation.antiDelete.action
     )) {
-        showSettingsMessage("Invalid Anti-Delete action.");
+        showSettingsMessage(
+            "Invalid Anti-Delete action."
+        );
         return;
     }
 
-    /* ANTI BOT VALIDATION */
-
+    // ANTI BOT VALIDATION
     if (!["delete", "delete-copy"].includes(
         settings.automation.antiBot.action
     )) {
-        showSettingsMessage("Invalid Anti-Bot action.");
+        showSettingsMessage(
+            "Invalid Anti-Bot action."
+        );
         return;
     }
 
-    /* BUTTON LOADING */
-
+    // SAVE BUTTON LOADING
     if (el.saveButton) {
         el.saveButton.disabled = true;
         el.saveButton.textContent = "Saving...";
@@ -371,10 +507,13 @@ async function saveSettings() {
     try {
         const response = await fetch("/api/settings", {
             method: "POST",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
             credentials: "same-origin",
+
             body: JSON.stringify(settings)
         });
 
@@ -386,10 +525,16 @@ async function saveSettings() {
             );
         }
 
-        showSettingsMessage("Settings saved successfully!", true);
+        showSettingsMessage(
+            "Settings saved successfully!",
+            true
+        );
 
     } catch (error) {
-        console.error("[KING DEMONS] Save settings error:", error);
+        console.error(
+            "[KING DEMONS] Save settings error:",
+            error
+        );
 
         showSettingsMessage(
             error.message || "An error occurred while saving."
@@ -409,6 +554,7 @@ let settingsInitialized = false;
 
 function initializeSettings() {
     if (settingsInitialized) return;
+
     settingsInitialized = true;
 
     if (!el.saveButton) {
@@ -418,12 +564,13 @@ function initializeSettings() {
         return;
     }
 
-    /* SAVE BUTTON */
+    // SAVE BUTTON
+    el.saveButton.addEventListener(
+        "click",
+        saveSettings
+    );
 
-    el.saveButton.addEventListener("click", saveSettings);
-
-    /* BACK BUTTON */
-
+    // BACK BUTTON
     if (el.backButton) {
         el.backButton.addEventListener("click", () => {
             if (window.history.length > 1) {
@@ -434,25 +581,33 @@ function initializeSettings() {
         });
     }
 
-    /* LOAD DATA */
-
+    // LOAD DATA
     loadSettings();
     loadConnectionStatus();
 
-    /* REFRESH CONNECTION EVERY 10 SECONDS */
-
-    setInterval(loadConnectionStatus, 10000);
+    // REFRESH CONNECTION EVERY 10 SECONDS
+    setInterval(
+        loadConnectionStatus,
+        10000
+    );
 }
 
 /* DOM READY */
 
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-        if (document.body.classList.contains("access-granted")) {
-            initializeSettings();
+    document.addEventListener(
+        "DOMContentLoaded",
+        () => {
+            if (
+                document.body.classList.contains("access-granted")
+            ) {
+                initializeSettings();
+            }
         }
-    });
-} else if (document.body.classList.contains("access-granted")) {
+    );
+} else if (
+    document.body.classList.contains("access-granted")
+) {
     initializeSettings();
 }
 
