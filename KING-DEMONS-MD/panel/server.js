@@ -107,6 +107,7 @@ app.use(express.urlencoded({
 }));
 
 // SESSION CONFIGURATION
+
 app.use(session({
     name: "kingdemons.sid",
 
@@ -116,11 +117,13 @@ app.use(session({
 
     saveUninitialized: false,
 
+    rolling: true,
+
     cookie: {
         httpOnly: true,
         secure: IS_PRODUCTION,
         sameSite: "strict",
-        maxAge: 1000 * 60 * 60 * 6
+        maxAge: 1000 * 60 * 60 * 24 * 365
     }
 }));
 
