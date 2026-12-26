@@ -208,10 +208,11 @@ function createAccessCode(jid, connectionId) {
 }
 
 // Kòd la rete valab epi li kapab verifye plizyè fwa.
+
 function redeemAccessCode(inputCode) {
     if (
         typeof inputCode !== 'string' ||
-        !/^[A-Z0-9]{6}$/i.test(inputCode.trim())
+        !/^[A-HJ-NP-Z2-9]{6}$/i.test(inputCode.trim())
     ) {
         return null;
     }
@@ -248,7 +249,7 @@ function redeemAccessCode(inputCode) {
 
     if (!record) return null;
 
-    // Pa efase kòd la apre verifikasyon.
+    // Pa efase kòd la: li rete valab pandan sesyon WhatsApp la aktif.
     return {
         jid: record.jid,
         connectionId: record.connectionId,
