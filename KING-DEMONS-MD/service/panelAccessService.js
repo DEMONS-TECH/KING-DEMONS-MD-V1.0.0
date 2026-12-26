@@ -1,3 +1,4 @@
+
 'use strict';
 
 const fs = require('fs');
@@ -10,10 +11,10 @@ const DATA_DIR = process.env.PANEL_DATA_DIR
 
 const ACCESS_FILE = path.join(DATA_DIR, 'panel-access.json');
 
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const NUMBERS = '23456789';
 const CODE_LENGTH = 6;
 
-// Chak nimewo WhatsApp ap gen pwòp token sesyon pa li.
 const activeSessions = new Map();
 
 function ensureDataDirectory() {
@@ -88,30 +89,36 @@ function normalizeSessionId(sessionId) {
     return id;
 }
 
+// 6 karaktè: omwen yon lèt ak yon chif.
 function generateCode() {
-    let code = '';
+    const code = [
+        LETTERS[crypto.randomInt(0, LETTERS.length)],
+        NUMBERS[crypto.randomInt(0, NUMBERS.length)]
+    ];
 
-    for (let i = 0; i < CODE_LENGTH; i++) {
-        code += CODE_CHARS[
-            crypto.randomInt(0, CODE_CHARS.length)
-        ];
+    const allChars = LETTERS + NUMBERS;
+
+    while (code.length < CODE_LENGTH) {
+        code.push(
+            allChars[crypto.randomInt(0, allChars.length)]
+        );
     }
 
-    return code;
+    // Melanje karaktè yo.
+    for (let i = code.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(0, i + 1);
+        [code[i], code[j]] = [code[j], code[i]];
+    }
+
+    return code.join('');
 }
 
-/**
- * Kòmanse oswa renouvle sesyon aksè yon nimewo WhatsApp.
- * Sa pa efase kòd lòt nimewo yo.
- */
 function beginConnectionSession(connectionId) {
     const id = normalizeSessionId(connectionId);
-
     const token = crypto.randomBytes(32).toString('hex');
 
     activeSessions.set(id, token);
 
-    // Retire sèlman ansyen kòd nimewo sa a.
     const records = readRecords().filter(
         record => record.connectionId !== id
     );
@@ -123,9 +130,6 @@ function beginConnectionSession(connectionId) {
     return token;
 }
 
-/**
- * Anile sesyon yon sèl nimewo WhatsApp.
- */
 function invalidateConnectionSession(connectionId) {
     const id = normalizeSessionId(connectionId);
 
@@ -142,9 +146,6 @@ function invalidateConnectionSession(connectionId) {
     return true;
 }
 
-/**
- * Verifye si token sesyon an toujou aktif.
- */
 function isSessionActive(sessionToken) {
     if (!sessionToken) return false;
 
@@ -153,9 +154,6 @@ function isSessionActive(sessionToken) {
     );
 }
 
-/**
- * Kreye yon kòd aksè pou nimewo WhatsApp ki mande a.
- */
 function createAccessCode(jid, connectionId) {
     const id = normalizeSessionId(connectionId);
     const userJid = normalizeJid(jid);
@@ -168,10 +166,7 @@ function createAccessCode(jid, connectionId) {
         );
     }
 
-    let records = readRecords();
-
-    // Yon sèl kòd aktif pou menm itilizatè a nan menm bot la.
-    records = records.filter(record =>
+    let records = readRecords().filter(record =>
         !(
             record.connectionId === id &&
             record.jid === userJid
@@ -212,13 +207,11 @@ function createAccessCode(jid, connectionId) {
     };
 }
 
-/**
- * Verifye kòd la epi itilize li yon sèl fwa.
- */
+// Kòd la rete valab epi li kapab verifye plizyè fwa.
 function redeemAccessCode(inputCode) {
     if (
         typeof inputCode !== 'string' ||
-        !/^[A-HJ-NP-Z2-9]{6}$/i.test(inputCode.trim())
+        !/^[A-Z0-9]{6}$/i.test(inputCode.trim())
     ) {
         return null;
     }
@@ -230,17 +223,17 @@ function redeemAccessCode(inputCode) {
 
     const records = readRecords();
 
-    const index = records.findIndex(record => {
+    const record = records.find(item => {
         if (
-            typeof record.codeHash !== 'string' ||
-            !record.sessionId ||
-            !isSessionActive(record.sessionId)
+            typeof item.codeHash !== 'string' ||
+            !item.sessionId ||
+            !isSessionActive(item.sessionId)
         ) {
             return false;
         }
 
         const storedHash = Buffer.from(
-            record.codeHash,
+            item.codeHash,
             'hex'
         );
 
@@ -253,14 +246,9 @@ function redeemAccessCode(inputCode) {
         );
     });
 
-    if (index === -1) return null;
+    if (!record) return null;
 
-    const record = records[index];
-
-    // Kòd la pa kapab itilize de fwa.
-    records.splice(index, 1);
-    writeRecords(records);
-
+    // Pa efase kòd la apre verifikasyon.
     return {
         jid: record.jid,
         connectionId: record.connectionId,
