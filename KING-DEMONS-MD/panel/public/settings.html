@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>PANNEL SETTING DEMONS MD</title>
+    <title>PANEL SETTINGS | KING DEMONS MD</title>
 
     <link rel="stylesheet" href="/style.css">
 
@@ -251,6 +251,26 @@
         .automation-subsection h4 { margin:0 0 14px; }
         @media(max-width:520px) { .connection-actions { gap:6px; } .connection-state,.connection-logout { padding:9px 8px; font-size:10px; } .access-topbar { gap:8px; } }
 
+        /* PROFESSIONAL SETTINGS PRESENTATION — preserves original KING DEMONS background */
+        .settings-container { width:100%; max-width:1040px; margin:0 auto 22px; }
+        .settings-card { background:rgba(12,12,14,.94); border:1px solid rgba(229,9,20,.24); border-radius:16px; padding:clamp(16px,2.5vw,25px); box-shadow:0 12px 34px rgba(0,0,0,.24); backdrop-filter:blur(8px); }
+        .settings-card h3 { color:#fff; font-size:16px; font-weight:900; letter-spacing:.055em; padding-bottom:12px; margin:0 0 17px; border-bottom:1px solid rgba(229,9,20,.28); }
+        .settings-card h4 { color:#ff737a; font-size:12px; letter-spacing:.08em; }
+        .settings-card > label:not(.switch-row) { display:block; color:#d6d6d6; font-size:11px; font-weight:800; letter-spacing:.055em; margin:15px 0 7px; }
+        .settings-card > input:not([type=checkbox]), .settings-card > select, .settings-card > textarea, .automation-subsection input:not([type=checkbox]), .automation-subsection select, .automation-subsection textarea { width:100%; min-height:43px; margin:0 0 9px; padding:11px 12px; color:#fff; background:rgba(29,29,32,.96); border:1px solid rgba(255,255,255,.13); border-radius:9px; outline:none; }
+        .settings-card input:focus, .settings-card select:focus, .settings-card textarea:focus { border-color:#e50914; box-shadow:0 0 0 3px rgba(229,9,20,.12); }
+        .settings-card select option { background:#171717; color:#fff; }
+        .switch-row { min-height:48px; padding:10px 12px; margin:7px 0; border:1px solid rgba(255,255,255,.075); border-radius:10px; background:rgba(255,255,255,.035); color:#f1f1f1; font-size:13px; font-weight:700; }
+        .switch-row input[type=checkbox] { width:19px; height:19px; accent-color:#e50914; cursor:pointer; }
+        .automation-subsection { background:rgba(255,255,255,.025); border-color:rgba(229,9,20,.2); }
+        .user-session-info { background:rgba(255,255,255,.035); border-color:rgba(229,9,20,.18); }
+        .user-session-info p { font-size:12px; color:#ddd; }
+        .connection-status, #connectionStatus { color:#c9c9c9; font-size:12px; }
+        .primary-button { border-radius:10px; font-weight:900; letter-spacing:.025em; box-shadow:0 5px 18px rgba(229,9,20,.18); }
+        .wide-textarea { min-height:92px; }
+        #settingsMessage { min-height:18px; }
+        @media(max-width:600px) { .settings-card { padding:16px 13px; border-radius:13px; } .settings-card h3 { font-size:14px; } .switch-row { font-size:12px; } }
+
     </style>
 </head>
 
@@ -417,7 +437,7 @@
 
                 <div>
                     <p class="welcome-label">CONTROL PANEL</p>
-                    <h1>PANNEL SETTING DEMONS MD</h1>
+                    <h1>PANEL SETTINGS DEMONS MD</h1>
                 </div>
 
                 <div class="settings-top-actions">
@@ -597,11 +617,6 @@
                     <label class="switch-row">
                         <input type="checkbox" id="autoRead">
                         📖 Auto read
-                    </label>
-
-                    <label class="switch-row">
-                        <input type="checkbox" id="autoBlock">
-                        🚷 Auto block
                     </label>
 
                     <label class="switch-row">
