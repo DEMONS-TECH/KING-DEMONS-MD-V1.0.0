@@ -80,7 +80,7 @@ KING DEMONS MD is designed to support compatible Node.js hosting environments an
 
 KING-DEMONS-MD/
 │
-├── README.md
+README.md
 ├── package.json
 ├── dockerfile
 │
