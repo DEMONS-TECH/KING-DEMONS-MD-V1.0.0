@@ -111,7 +111,7 @@ app.use(express.urlencoded({
 app.use(session({
     name: "kingdemons.sid",
 
-    secret: SESSION_SECRET || "development-only-secret-change-me",
+    secret: SESSION_SECRET,
 
     resave: false,
 
