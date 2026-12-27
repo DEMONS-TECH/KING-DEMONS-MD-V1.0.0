@@ -41,30 +41,34 @@ class AIReactionService {
         this.actualiserParametres();
     }
 
-    lireParametresReaction() {
-        try {
-            const donnees = this.settings.readSettings();
+    
+lireParametresReaction() {
+    try {
+        const donnees = this.settings.readSettings();
 
-            return donnees.autoReaction || {
-                enabled: false,
-                mode: "ai",
-                statusEmojis: [],
-                autoEmojis: []
-            };
-        } catch (erreur) {
-            console.error(
-                "[AI REACTION] Erreur de lecture :",
-                erreur.message
-            );
+        return {
+            ...(donnees.autoReaction || {}),
 
-            return {
-                enabled: false,
-                mode: "ai",
-                statusEmojis: [],
-                autoEmojis: []
-            };
-        }
+            // Le réglage Status React reste indépendant.
+            statusReact:
+                donnees.automation?.statusReact === true
+        };
+
+    } catch (erreur) {
+        console.error(
+            "[AI REACTION] Erreur de lecture :",
+            erreur.message
+        );
+
+        return {
+            enabled: false,
+            statusReact: false,
+            mode: "ai",
+            statusEmojis: [],
+            autoEmojis: []
+        };
     }
+}
 
     choisirEmojiAleatoire(liste = emojisDisponibles) {
         if (!Array.isArray(liste) || liste.length === 0) {
@@ -219,7 +223,9 @@ Règles :
     actualiserParametres() {
         const parametres = this.lireParametresReaction();
 
-        this.enabled = parametres.enabled === true;
+        this.enabled =
+    parametres.enabled === true ||
+    parametres.statusReact === true;
 
         this.mode = ["ai", "custom"].includes(parametres.mode)
             ? parametres.mode
