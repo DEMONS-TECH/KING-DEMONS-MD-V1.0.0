@@ -3,6 +3,11 @@
 
 const settingsStore = require('../src/settingsStore');
 const config = require('../config');
+const pino = require('pino');
+
+const {
+    downloadMediaMessage
+} = require('@whiskeysockets/baileys');
 
 class ProtectionService {
     constructor(sessionId = 'default') {
@@ -21,6 +26,14 @@ class ProtectionService {
 
         // Evite voye twòp avètisman bay menm manm nan.
         this.warningCooldown = new Map();
+
+        // ANTI DELETE
+        this.deletedMessageCache = new Map();
+        this.processedRevokes = new Set();
+
+        this.messageCacheLimit = 500;
+        this.messageCacheTTL = 24 * 60 * 60 * 1000;
+        this.mediaLogger = pino({ level: 'silent' });
 
         this.MESSAGE_WINDOW = 30000;
         this.REPEAT_WINDOW = 60000;
@@ -57,6 +70,7 @@ class ProtectionService {
             message?.message?.ephemeralMessage?.message ||
             message?.message?.viewOnceMessage?.message ||
             message?.message?.viewOnceMessageV2?.message ||
+            message?.message?.documentWithCaptionMessage?.message ||
             message?.message ||
             {};
 
@@ -378,6 +392,301 @@ class ProtectionService {
         }
     }
 
+    // ==========================================
+    // ANTI DELETE - MESSAGE CACHE
+    // ==========================================
+
+    getAntiDeleteSettings() {
+        return this.getAutomationSettings().antiDelete || {};
+    }
+
+    getDeleteCacheKey(jid, messageId) {
+        return `${jid}:${messageId}`;
+    }
+
+    cacheMessage(message) {
+        if (!this.socket || !message?.key?.id) return false;
+
+        const key = message.key;
+        const jid = key.remoteJid;
+
+        if (!jid || jid === 'status@broadcast') return false;
+        if (key.fromMe) return false;
+
+        const settings = this.getAntiDeleteSettings();
+
+        if (settings.enabled !== true) return false;
+
+        const mode = settings.mode || 'all';
+        const isGroup = jid.endsWith('@g.us');
+
+        if (mode === 'group' && !isGroup) return false;
+        if (mode === 'private' && isGroup) return false;
+
+        const cacheKey = this.getDeleteCacheKey(jid, key.id);
+
+        this.deletedMessageCache.set(cacheKey, {
+            message,
+            time: Date.now()
+        });
+
+        this.cleanDeletedMessageCache();
+
+        return true;
+    }
+
+    cleanDeletedMessageCache() {
+        const now = Date.now();
+
+        for (const [key, item] of this.deletedMessageCache) {
+            if (now - item.time > this.messageCacheTTL) {
+                this.deletedMessageCache.delete(key);
+            }
+        }
+
+        while (
+            this.deletedMessageCache.size > this.messageCacheLimit
+        ) {
+            const oldest = this.deletedMessageCache.keys().next().value;
+            this.deletedMessageCache.delete(oldest);
+        }
+    }
+
+    getOriginalContent(message) {
+        let content = message?.message || {};
+
+        for (let i = 0; i < 5; i++) {
+            const nested =
+                content.ephemeralMessage?.message ||
+                content.viewOnceMessage?.message ||
+                content.viewOnceMessageV2?.message ||
+                content.documentWithCaptionMessage?.message;
+
+            if (!nested) break;
+            content = nested;
+        }
+
+        return content;
+    }
+
+    async restoreDeletedMessage(originalMessage, destination) {
+        const content = this.getOriginalContent(originalMessage);
+
+        const text =
+            content.conversation ||
+            content.extendedTextMessage?.text ||
+            content.imageMessage?.caption ||
+            content.videoMessage?.caption ||
+            content.documentMessage?.caption ||
+            '';
+
+        const sender =
+            originalMessage.key.participant ||
+            originalMessage.key.remoteJid;
+
+        const senderNumber = this.getSenderNumber(sender);
+
+        const header =
+            `🗑️ *MESSAGE SUPPRIMÉ*\n` +
+            `👤 Expéditeur : @${senderNumber}\n\n`;
+
+        const mediaTypes = [
+            ['imageMessage', 'image'],
+            ['videoMessage', 'video'],
+            ['audioMessage', 'audio'],
+            ['documentMessage', 'document'],
+            ['stickerMessage', 'sticker']
+        ];
+
+        const mediaEntry = mediaTypes.find(
+            ([key]) => content[key]
+        );
+
+        if (mediaEntry) {
+            const [messageType, sendType] = mediaEntry;
+
+            const buffer = await downloadMediaMessage(
+                originalMessage,
+                'buffer',
+                {},
+                {
+                    logger: this.mediaLogger,
+                    reuploadRequest: message =>
+                        this.socket.updateMediaMessage(message)
+                }
+            );
+
+            if (!buffer || !buffer.length) {
+                throw new Error('Impossible de récupérer le média.');
+            }
+
+            const mediaMessage = {
+                [sendType]: buffer
+            };
+
+            if (
+                text &&
+                !['audio', 'sticker'].includes(sendType)
+            ) {
+                mediaMessage.caption = header + text;
+                mediaMessage.mentions = [sender];
+            } else if (sendType === 'sticker') {
+                // WhatsApp stickers do not support captions.
+                mediaMessage.sticker = buffer;
+            }
+
+            if (sendType === 'audio') {
+                mediaMessage.mimetype =
+                    content[messageType].mimetype || 'audio/ogg';
+
+                mediaMessage.ptt =
+                    content[messageType].ptt === true;
+            }
+
+            if (sendType === 'document') {
+                mediaMessage.mimetype =
+                    content[messageType].mimetype ||
+                    'application/octet-stream';
+
+                mediaMessage.fileName =
+                    content[messageType].fileName || 'document';
+            }
+
+            await this.socket.sendMessage(
+                destination,
+                mediaMessage
+            );
+
+            if (sendType === 'sticker' || sendType === 'audio') {
+                await this.socket.sendMessage(destination, {
+                    text: header,
+                    mentions: [sender]
+                });
+            }
+
+            return true;
+        }
+
+        if (text) {
+            await this.socket.sendMessage(destination, {
+                text: header + text,
+                mentions: [sender]
+            });
+
+            return true;
+        }
+
+        // Message types that cannot be restored by this handler.
+        return false;
+    }
+
+    async handleDeletedMessage(event) {
+        if (!this.socket || !event?.update?.message) {
+            return false;
+        }
+
+        const protocol = event.update.message.protocolMessage;
+
+        if (!protocol) return false;
+
+        // Baileys ProtocolMessage.REVOKE = 0.
+        if (protocol.type !== 0 && protocol.type !== 'REVOKE') {
+            return false;
+        }
+
+        const targetKey = protocol.key;
+
+        if (!targetKey?.id || !targetKey?.remoteJid) {
+            return false;
+        }
+
+        const jid = targetKey.remoteJid;
+
+        if (jid === 'status@broadcast') return false;
+
+        const settings = this.getAntiDeleteSettings();
+
+        if (settings.enabled !== true) return false;
+
+        const isGroup = jid.endsWith('@g.us');
+        const mode = settings.mode || 'all';
+
+        if (mode === 'group' && !isGroup) return false;
+        if (mode === 'private' && isGroup) return false;
+
+        const cacheKey = this.getDeleteCacheKey(
+            jid,
+            targetKey.id
+        );
+
+        if (this.processedRevokes.has(cacheKey)) {
+            return false;
+        }
+
+        const cached = this.deletedMessageCache.get(cacheKey);
+
+        if (!cached) {
+            console.log('[ANTI DELETE] Original message not found.');
+            return false;
+        }
+
+        if (Date.now() - cached.time > this.messageCacheTTL) {
+            this.deletedMessageCache.delete(cacheKey);
+            return false;
+        }
+
+        const originalMessage = cached.message;
+
+        if (originalMessage.key.fromMe) return false;
+
+        const sender =
+            originalMessage.key.participant ||
+            originalMessage.key.remoteJid;
+
+        let destination = jid;
+
+        if (settings.action === 'same-dm') {
+            destination = sender;
+        }
+
+        // Marquer immédiatement pour éviter les doubles restaurations.
+        this.processedRevokes.add(cacheKey);
+
+        try {
+            const restored = await this.restoreDeletedMessage(
+                originalMessage,
+                destination
+            );
+
+            if (restored) {
+                this.deletedMessageCache.delete(cacheKey);
+
+                console.log(
+                    `[ANTI DELETE] Message restored: ${cacheKey}`
+                );
+
+                return true;
+            }
+
+            this.processedRevokes.delete(cacheKey);
+            return false;
+
+        } catch (error) {
+            this.processedRevokes.delete(cacheKey);
+
+            console.error(
+                '[ANTI DELETE ERROR]',
+                error.message
+            );
+
+            return false;
+        }
+    }
+
+    // ==========================================
+    // ANTI LINK
+    // ==========================================
+
     async handleAntiLink(message, roles) {
         const jid = message.key.remoteJid;
         const sender = message.key.participant || jid;
@@ -415,6 +724,10 @@ class ProtectionService {
         return deleted;
     }
 
+    // ==========================================
+    // ANTI SPAM
+    // ==========================================
+
     async handleAntiSpam(message, roles) {
         const jid = message.key.remoteJid;
         const sender = message.key.participant || jid;
@@ -422,53 +735,6 @@ class ProtectionService {
         const automation = this.getAutomationSettings();
 
         if (automation.antiSpam !== true) return false;
-
-        if (roles.senderIsAdmin || this.isOwner(sender)) {
-            return false;
-        }
-
-        const text = this.extractText(message);
-
-        const activity = this.analyzeActivity(
-            jid,
-            sender,
-            text
-        );
-
-        const spamDetected =
-            activity.repeated >= 2 ||
-            activity.messageCount >= 12;
-
-        if (!spamDetected) return false;
-
-        if (!roles.botIsAdmin) {
-            console.log('[ANTI SPAM] Bot is not group admin.');
-            return false;
-        }
-
-        const deleted = await this.deleteMessage(
-            jid,
-            message.key
-        );
-
-        if (deleted) {
-            await this.warnMember(
-                jid,
-                sender,
-                'Spam ou répétition excessive'
-            );
-        }
-
-        return deleted;
-    }
-
-    async handleAntiBot(message, roles, activity) {
-        const jid = message.key.remoteJid;
-        const sender = message.key.participant || jid;
-
-        const antiBot = this.getAutomationSettings().antiBot || {};
-
-        if (antiBot.enabled !== true) return false;
 
         if (roles.senderIsAdmin || this.isOwner(sender)) {
             return false;
@@ -525,6 +791,10 @@ class ProtectionService {
 
         return deleted;
     }
+
+    // ==========================================
+    // PROCESS GROUP MESSAGE
+    // ==========================================
 
     async processMessage(message) {
         if (!this.socket || !message?.key) return false;
@@ -605,17 +875,26 @@ class ProtectionService {
         return false;
     }
 
+    // ==========================================
+    // CLEAR CACHE
+    // ==========================================
+
     clearCache() {
         this.groupCache.clear();
         this.userActivity.clear();
         this.processedMessages.clear();
         this.warningCooldown.clear();
+
+        this.deletedMessageCache.clear();
+        this.processedRevokes.clear();
     }
 }
 
 const defaultInstance = new ProtectionService();
 
 module.exports = defaultInstance;
+
 module.exports.createInstance = (sessionId) =>
     new ProtectionService(sessionId);
+
 module.exports.ProtectionService = ProtectionService;
