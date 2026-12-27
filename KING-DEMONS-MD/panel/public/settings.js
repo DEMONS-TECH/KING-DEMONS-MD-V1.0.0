@@ -22,7 +22,8 @@ const ids = [
 
     "autoReactionEnabled",
     "autoReactionMode",
-    "autoReactionEmojis",
+    "statusReactEmojis",
+    "autoReactEmojis",
 
     "alwaysOnline",
     "fakeTyping",
@@ -134,8 +135,12 @@ function getSettingsData() {
                 "ai"
             ),
 
+            statusEmojis: parseEmojiList(
+                getValue("statusReactEmojis")
+            ),
+
             autoEmojis: parseEmojiList(
-                getValue("autoReactionEmojis")
+                getValue("autoReactEmojis")
             )
         },
 
@@ -256,7 +261,14 @@ async function loadSettings() {
         );
 
         setValue(
-            "autoReactionEmojis",
+            "statusReactEmojis",
+            Array.isArray(reaction.statusEmojis)
+                ? reaction.statusEmojis.join(", ")
+                : ""
+        );
+
+        setValue(
+            "autoReactEmojis",
             Array.isArray(reaction.autoEmojis)
                 ? reaction.autoEmojis.join(", ")
                 : ""
@@ -462,7 +474,7 @@ async function saveSettings() {
     }
 
     // REACTION VALIDATION
-    if (!["ai", "random"].includes(settings.autoReaction.mode)) {
+    if (!["ai", "custom"].includes(settings.autoReaction.mode)) {
         showSettingsMessage(
             "Invalid auto reaction mode."
         );
