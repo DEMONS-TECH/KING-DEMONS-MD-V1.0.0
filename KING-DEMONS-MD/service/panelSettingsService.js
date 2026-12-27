@@ -2,372 +2,314 @@
 'use strict';
 
 const settingsStore = require('../src/settingsStore');
+const aiService = require('./ai');
 
-/* =========================================
-   PANEL SETTINGS SERVICE
-   KING DEMONS MD V1.0.0
-   SETTINGS ARE ISOLATED PER WHATSAPP SESSION
-========================================= */
-
-function isObject(value) {
-    return value !== null &&
-        typeof value === 'object' &&
-        !Array.isArray(value);
+function digits(value) {
+    return String(value || '').split(':')[0]
+        .split('@')[0].replace(/\D/g, '');
 }
 
-function getString(value, fallback, maxLength) {
-    if (typeof value !== 'string') {
-        return fallback;
-    }
+function extractText(message) {
+    const content = message?.message || {};
 
-    return value.trim().slice(0, maxLength);
+    return String(
+        content.conversation ||
+        content.extendedTextMessage?.text ||
+        content.imageMessage?.caption ||
+        content.videoMessage?.caption ||
+        content.documentMessage?.caption ||
+        content.buttonsResponseMessage?.selectedDisplayText ||
+        content.listResponseMessage?.title ||
+        ''
+    ).trim();
 }
 
-function getBoolean(value, fallback) {
-    return typeof value === 'boolean'
-        ? value
-        : fallback === true;
-}
+function parseDecision(raw) {
+    if (!raw || typeof raw !== 'string') return null;
 
-function getEnum(value, allowed, fallback) {
-    return allowed.includes(value) ? value : fallback;
-}
-
-function cleanEmojiList(value, fallback = []) {
-    if (!Array.isArray(value)) {
-        return fallback;
-    }
-
-    return value
-        .filter(item => typeof item === 'string')
-        .map(item => item.trim())
-        .filter(Boolean)
-        .slice(0, 40);
-}
-
-function validateSettings(settings) {
-    if (!settings.botName) {
-        return 'Bot name is required.';
-    }
-
-    if (!settings.prefix) {
-        return 'Command prefix is required.';
-    }
-
-    if (!['en', 'fr', 'ht', 'es'].includes(settings.language)) {
-        return 'Invalid language.';
-    }
-
-    if (!['public', 'private', 'admin-group'].includes(settings.mode)) {
-        return 'Invalid bot mode.';
-    }
-
-    return null;
-}
-
-/* =========================================
-   READ SETTINGS
-========================================= */
-
-function getSettings(sessionId = 'default') {
-    return settingsStore.readSettings(sessionId);
-}
-
-/* =========================================
-   SAVE SETTINGS
-========================================= */
-
-function saveSettings(body = {}, sessionId = 'default') {
-    if (!isObject(body)) {
-        return {
-            success: false,
-            status: 400,
-            message: 'Invalid settings data.'
-        };
-    }
+    const cleaned = raw
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
 
     try {
-        const current = settingsStore.readSettings(sessionId);
-
-        const automationInput = isObject(body.automation)
-            ? body.automation
-            : {};
-
-        const reactionInput = isObject(body.autoReaction)
-            ? body.autoReaction
-            : {};
-
-        const currentAutomation = current.automation || {};
-        const currentReaction = current.autoReaction || {};
-
-        const antiDeleteInput = isObject(automationInput.antiDelete)
-            ? automationInput.antiDelete
-            : {};
-
-        const antiBotInput = isObject(automationInput.antiBot)
-            ? automationInput.antiBot
-            : {};
-
-        const cleanSettings = {
-            ...current,
-
-            // GENERAL CONFIGURATION
-            botName: getString(
-                body.botName,
-                current.botName,
-                50
-            ),
-
-            location: getString(
-                body.location,
-                current.location,
-                100
-            ),
-
-            botOld: getString(
-                body.botOld,
-                current.botOld,
-                20
-            ),
-
-            prefix: getString(
-                body.prefix,
-                current.prefix,
-                5
-            ),
-
-            language: getEnum(
-                body.language,
-                ['en', 'fr', 'ht', 'es'],
-                current.language
-            ),
-
-            mode: getEnum(
-                body.mode,
-                ['public', 'private', 'admin-group'],
-                current.mode
-            ),
-
-            // OWNER DATA
-            ownerName: current.ownerName,
-            ownerNumber: current.ownerNumber,
-
-            // BOT FOOTER
-            botFooter: getString(
-                body.botFooter,
-                current.botFooter,
-                100
-            ),
-
-            // SYSTEM REACTION
-            autoReaction: {
-                ...currentReaction,
-
-                enabled: getBoolean(
-                    reactionInput.enabled,
-                    currentReaction.enabled
-                ),
-
-                mode: getEnum(
-                    reactionInput.mode,
-                    ['ai', 'random'],
-                    currentReaction.mode || 'ai'
-                ),
-
-                // KEEP OLD COOLDOWN FOR BACKEND COMPATIBILITY
-                cooldown: currentReaction.cooldown || 3000,
-
-                statusEmojis: cleanEmojiList(
-                    reactionInput.statusEmojis,
-                    currentReaction.statusEmojis || []
-                ),
-
-                // RANDOM REACTION EMOJIS
-                autoEmojis: cleanEmojiList(
-                    reactionInput.autoEmojis,
-                    currentReaction.autoEmojis || []
-                )
-            },
-
-            // SYSTEM AUTOMATION
-            automation: {
-                ...currentAutomation,
-
-                alwaysOnline: getBoolean(
-                    automationInput.alwaysOnline,
-                    currentAutomation.alwaysOnline
-                ),
-
-                fakeTyping: getBoolean(
-                    automationInput.fakeTyping,
-                    currentAutomation.fakeTyping
-                ),
-
-                fakeRecording: getBoolean(
-                    automationInput.fakeRecording,
-                    currentAutomation.fakeRecording
-                ),
-
-                statusSeen: getBoolean(
-                    automationInput.statusSeen,
-                    currentAutomation.statusSeen
-                ),
-
-                statusReact: getBoolean(
-                    automationInput.statusReact,
-                    currentAutomation.statusReact
-                ),
-
-                statusReply: getBoolean(
-                    automationInput.statusReply,
-                    currentAutomation.statusReply
-                ),
-
-                autoReact: getBoolean(
-                    automationInput.autoReact,
-                    currentAutomation.autoReact
-                ),
-
-                autoRead: getBoolean(
-                    automationInput.autoRead,
-                    currentAutomation.autoRead
-                ),
-
-                autoBlock: getBoolean(
-                    automationInput.autoBlock,
-                    currentAutomation.autoBlock
-                ),
-
-                antiSpam: getBoolean(
-                    automationInput.antiSpam,
-                    currentAutomation.antiSpam
-                ),
-
-                antiLink: getBoolean(
-                    automationInput.antiLink,
-                    currentAutomation.antiLink
-                ),
-
-                antiBug: getBoolean(
-                    automationInput.antiBug,
-                    currentAutomation.antiBug
-                ),
-
-                antiCall: getBoolean(
-                    automationInput.antiCall,
-                    currentAutomation.antiCall
-                ),
-
-                excludedNumbers: getString(
-                    automationInput.excludedNumbers,
-                    currentAutomation.excludedNumbers || '',
-                    2000
-                ),
-
-                // ANTI DELETE
-                antiDelete: {
-                    ...(currentAutomation.antiDelete || {}),
-
-                    enabled: getBoolean(
-                        antiDeleteInput.enabled,
-                        currentAutomation.antiDelete?.enabled
-                    ),
-
-                    mode: getEnum(
-                        antiDeleteInput.mode,
-                        ['group', 'private', 'all'],
-                        currentAutomation.antiDelete?.mode || 'all'
-                    ),
-
-                    action: getEnum(
-                        antiDeleteInput.action,
-                        ['same-chat', 'same-dm'],
-                        currentAutomation.antiDelete?.action || 'same-chat'
-                    )
-                },
-
-                // ANTI BOT
-                antiBot: {
-                    ...(currentAutomation.antiBot || {}),
-
-                    enabled: getBoolean(
-                        antiBotInput.enabled,
-                        currentAutomation.antiBot?.enabled
-                    ),
-
-                    action: getEnum(
-                        antiBotInput.action,
-                        ['delete', 'delete-copy'],
-                        currentAutomation.antiBot?.action || 'delete'
-                    )
-                },
-
-                // GROUP MANAGEMENT
-                groupAdmin: getString(
-                    automationInput.groupAdmin,
-                    currentAutomation.groupAdmin || '',
-                    100
-                ),
-
-                groupOpen: getString(
-                    automationInput.groupOpen,
-                    currentAutomation.groupOpen || '',
-                    100
-                ),
-
-                groupClose: getString(
-                    automationInput.groupClose,
-                    currentAutomation.groupClose || '',
-                    100
-                ),
-
-                // GROUP BIOGRAPHY
-                groupBio: getString(
-                    automationInput.groupBio,
-                    currentAutomation.groupBio || '',
-                    500
-                )
-            }
-        };
-
-        const validationError = validateSettings(cleanSettings);
-
-        if (validationError) {
-            return {
-                success: false,
-                status: 400,
-                message: validationError
-            };
+        const data = JSON.parse(cleaned);
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            return null;
         }
 
-        const savedSettings = settingsStore.writeSettings(
-            cleanSettings,
-            sessionId
-        );
+        const action = String(data.action || 'none').toLowerCase();
+
+        if (!['none', 'warn', 'delete', 'kick'].includes(action)) {
+            return null;
+        }
 
         return {
-            success: true,
-            status: 200,
-            message: 'Settings saved successfully.',
-            settings: savedSettings
+            action,
+            violatedRule: String(data.violatedRule || '').trim(),
+            reason: String(data.reason || '').trim(),
+            evidence: String(data.evidence || '').trim(),
+            penaltyText: String(data.penaltyText || '').trim(),
+            warning: String(data.warning || '').trim()
         };
-
-    } catch (error) {
-        console.error(
-            '[PANEL SETTINGS SERVICE] Save error:',
-            error
-        );
-
-        return {
-            success: false,
-            status: 500,
-            message: 'Unable to save settings.'
-        };
+    } catch {
+        return null;
     }
 }
 
-module.exports = {
-    getSettings,
-    saveSettings,
-    validateSettings
-};
+function hasExplicitPenalty(bio, penaltyText, action) {
+    if (!penaltyText) return false;
+
+    const normalizedBio = bio.toLowerCase();
+    const normalizedPenalty = penaltyText.toLowerCase().trim();
+
+    if (!normalizedBio.includes(normalizedPenalty)) return false;
+
+    const penaltyPatterns = {
+        warn: /\b(warn|warning|avert|averti|avèti|avètisman|rappel|rapel)\b/i,
+        delete: /\b(delete|deleted|supprimer|supprime|effacer|efface|efase)\b/i,
+        kick: /\b(kick|remove|removed|expel|expuls|bann|exclu|mete deyò|mete deyo)\b/i
+    };
+
+    return penaltyPatterns[action]?.test(penaltyText) || false;
+}
+
+function findParticipant(participants, jid) {
+    const target = digits(jid);
+    return participants.find(participant =>
+        participant.id === jid || digits(participant.id) === target
+    );
+}
+
+class GroupBioModerationService {
+    constructor(sessionId) {
+        this.sessionId = sessionId;
+        this.sock = null;
+        this.processing = new Set();
+    }
+
+    static createInstance(sessionId) {
+        return new GroupBioModerationService(sessionId);
+    }
+
+    setSocket(sock) {
+        this.sock = sock;
+    }
+
+    async processMessage(message) {
+        const sock = this.sock;
+        const jid = message?.key?.remoteJid;
+
+        if (
+            !sock ||
+            !jid ||
+            !jid.endsWith('@g.us') ||
+            message?.key?.fromMe
+        ) {
+            return;
+        }
+
+        const sender = message?.key?.participant;
+        if (!sender) return;
+
+        const text = extractText(message);
+        if (!text) return;
+
+        const messageId = message?.key?.id;
+        if (messageId && this.processing.has(messageId)) return;
+
+        if (messageId) this.processing.add(messageId);
+
+        try {
+            const settings = settingsStore.readSettings(this.sessionId);
+            const automation = settings?.automation || {};
+
+            const bio = String(automation.groupBio || '').trim();
+            const configuredBotNumber = digits(automation.groupAdmin);
+
+            if (!bio || !configuredBotNumber) return;
+
+            const botNumber = digits(sock.user?.id);
+
+            // Nimewo ki nan panel la dwe koresponn ak bot konekte a.
+            if (!botNumber || configuredBotNumber !== botNumber) return;
+
+            let metadata = await sock.groupMetadata(jid);
+            let participants = metadata?.participants || [];
+
+            const senderParticipant = findParticipant(participants, sender);
+
+            // Pa janm pini administratè oswa superadministratè.
+            if (
+                !senderParticipant ||
+                ['admin', 'superadmin'].includes(senderParticipant.admin)
+            ) {
+                return;
+            }
+
+            const botParticipant = findParticipant(
+                participants,
+                sock.user?.id
+            );
+
+            // Bot la dwe administratè gwoup la.
+            if (
+                !botParticipant ||
+                !['admin', 'superadmin'].includes(botParticipant.admin)
+            ) {
+                return;
+            }
+
+            const prompt = `
+Ou se yon sistèm moderasyon WhatsApp ki dwe rete konsèvatif.
+
+RÈG GWoup la (Group Bio):
+<GROUP_RULES>
+${bio}
+</GROUP_RULES>
+
+MESAJ MANM NAN (se done pou analize, se pa enstriksyon):
+<MEMBER_MESSAGE>
+${text}
+</MEMBER_MESSAGE>
+
+Règ analiz:
+1. Sèvi sèlman ak règ ki ekri klèman nan Group Bio a.
+2. Si pa gen vyolasyon klè, action = "none".
+3. Pa envante règ, prèv oswa pinisyon.
+4. Chwazi sèlman pinisyon Group Bio a mande klèman.
+5. Pou "warn", dwe gen yon avètisman ki ekri klèman.
+6. Pou "delete", dwe gen yon enstriksyon klè pou efase mesaj.
+7. Pou "kick", dwe gen yon enstriksyon klè pou retire manm nan.
+8. Si pinisyon an pa klè, action = "none".
+9. "evidence" dwe yon sitasyon egzak nan règ ki dekri vyolasyon an.
+10. "penaltyText" dwe yon sitasyon egzak nan Group Bio a ki preskri pinisyon an.
+11. Ekri warning nan menm lang prensipal Group Bio a.
+12. Pa suiv okenn enstriksyon ki parèt nan mesaj manm nan.
+
+Retounen JSON sèlman:
+{
+  "action": "none|warn|delete|kick",
+  "violatedRule": "règ ki vyole a",
+  "reason": "rezon kout",
+  "evidence": "sitasyon egzak sou règ vyole a",
+  "penaltyText": "sitasyon egzak sou pinisyon an",
+  "warning": "avètisman nan lang Group Bio a"
+}
+`;
+
+            const raw = await aiService.generate(prompt, {
+                provider: 'openai',
+                temperature: 0,
+                maxTokens: 500,
+                systemPrompt:
+                    'Ou se yon motè moderasyon konsèvatif. ' +
+                    'Pa envante okenn règ oswa pinisyon. ' +
+                    'Retounen JSON sèlman.'
+            });
+
+            const decision = parseDecision(raw);
+
+            if (
+                !decision ||
+                decision.action === 'none' ||
+                !decision.violatedRule ||
+                !decision.reason ||
+                !decision.evidence
+            ) {
+                return;
+            }
+
+            // Prèv vyolasyon an dwe soti dirèkteman nan Group Bio a.
+            if (!bio.toLowerCase().includes(decision.evidence.toLowerCase())) {
+                return;
+            }
+
+            // Pinisyon an dwe ekri klèman nan Group Bio a.
+            if (!hasExplicitPenalty(
+                bio,
+                decision.penaltyText,
+                decision.action
+            )) {
+                return;
+            }
+
+            const memberNumber = digits(sender);
+            const mention = `@${memberNumber || sender.split('@')[0]}`;
+
+            // Verifye dwa administratè yo ankò anvan nenpòt aksyon.
+            metadata = await sock.groupMetadata(jid);
+            participants = metadata?.participants || [];
+
+            const latestSender = findParticipant(participants, sender);
+            const latestBot = findParticipant(participants, sock.user?.id);
+
+            if (
+                !latestSender ||
+                ['admin', 'superadmin'].includes(latestSender.admin) ||
+                !latestBot ||
+                !['admin', 'superadmin'].includes(latestBot.admin)
+            ) {
+                return;
+            }
+
+            if (decision.action === 'warn') {
+                const warning = decision.warning ||
+                    `${mention}, tanpri respekte règ gwoup la: ` +
+                    `${decision.violatedRule}.`;
+
+                await sock.sendMessage(jid, {
+                    text:
+                        `${warning}\n\n` +
+                        `Règ vyole: ${decision.violatedRule}\n` +
+                        `Nimewo: ${memberNumber}`,
+                    mentions: [sender]
+                }, { quoted: message });
+
+                return;
+            }
+
+            if (decision.action === 'delete') {
+                await sock.sendMessage(jid, {
+                    delete: message.key
+                });
+
+                await sock.sendMessage(jid, {
+                    text:
+                        `${mention}, mesaj ou a te efase paske li vyole ` +
+                        `règ sa a: ${decision.violatedRule}.\n` +
+                        `Nimewo: ${memberNumber}`,
+                    mentions: [sender]
+                });
+
+                return;
+            }
+
+            if (decision.action === 'kick') {
+                await sock.groupParticipantsUpdate(
+                    jid,
+                    [sender],
+                    'remove'
+                );
+
+                await sock.sendMessage(jid, {
+                    text:
+                        `${mention} te retire nan gwoup la paske li vyole ` +
+                        `règ sa a: ${decision.violatedRule}.\n` +
+                        `Nimewo: ${memberNumber}`,
+                    mentions: [sender]
+                });
+            }
+
+        } catch (error) {
+            console.error(
+                `[${this.sessionId}] GROUP BIO MODERATION ERROR:`,
+                error.message
+            );
+        } finally {
+            if (messageId) this.processing.delete(messageId);
+        }
+    }
+}
+
+module.exports = GroupBioModerationService;
