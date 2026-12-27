@@ -23,7 +23,7 @@ const GroupBioModerationService =
     require('../service/groupBioModerationService');
 
 const statusHandler = require('./statusHadler');
-const statusService = require('../service/statusService');
+const statusService = require('./statusService');
 
 const panelAccessService =
     require('../service/panelAccessService');
@@ -218,9 +218,9 @@ WhatsApp Automation System.
 async function startConnection(sessionId, phoneNumber) {
     const number = normalizeNumber(phoneNumber || sessionId);
 
-console.log('[PAIRING DEBUG] Original:', phoneNumber);
-console.log('[PAIRING DEBUG] Normalized:', number);
-console.log('[PAIRING DEBUG] Length:', number.length);
+    console.log('[PAIRING DEBUG] Original:', phoneNumber);
+    console.log('[PAIRING DEBUG] Normalized:', number);
+    console.log('[PAIRING DEBUG] Length:', number.length);
 
     if (!number || number.length < 8 || number.length > 15) {
         throw new Error('Nimewo WhatsApp la pa valab.');
@@ -316,7 +316,6 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                 state.creds.registered !== true &&
                 !session.pairingRequested
             ) {
-                // Only one pairing request per socket.
                 session.pairingRequested = true;
 
                 console.log(
@@ -324,12 +323,10 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                 );
 
                 try {
-                    // Wait for the socket to initialize.
                     await new Promise(resolve =>
                         setTimeout(resolve, 2000)
                     );
 
-                    // Verify that this socket is still active.
                     if (
                         session.stopped ||
                         sessions.get(id) !== session ||
@@ -391,7 +388,6 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                     }
 
                 } catch (error) {
-                    // Do not automatically request another code.
                     console.error(
                         `[${id}] PAIRING ERROR:`,
                         error.message
@@ -489,7 +485,6 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                     return;
                 }
 
-                // Do not automatically reconnect an unregistered session.
                 if (state.creds.registered !== true) {
                     console.log(
                         `[${id}] WhatsApp registration required. Automatic retry disabled.`
@@ -511,7 +506,6 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                     return;
                 }
 
-                // Reconnect only registered sessions.
                 if (session.reconnectTimer) {
                     clearTimeout(session.reconnectTimer);
                 }
@@ -541,7 +535,6 @@ console.log('[PAIRING DEBUG] Length:', number.length);
             }
         });
 
-  
         // ==========================================
         // MESSAGE EVENT HANDLER
         // ==========================================
@@ -550,8 +543,6 @@ console.log('[PAIRING DEBUG] Length:', number.length);
             console.log(
                 `[${id}] MESSAGE EVENT: ${type} | COUNT: ${messages?.length || 0}`
             );
-
-            if (type !== 'notify') return;
 
             if (
                 session.stopped ||
@@ -565,19 +556,6 @@ console.log('[PAIRING DEBUG] Length:', number.length);
             for (const message of messages || []) {
                 try {
                     if (!message?.key) continue;
-
-                    // ==================================
-                    // ANTI DELETE - CACHE ORIGINAL MESSAGE
-                    // ==================================
-
-                    try {
-                        services.protectionService.cacheMessage(message);
-                    } catch (error) {
-                        console.error(
-                            `[${id}] ANTI DELETE CACHE ERROR:`,
-                            error.message
-                        );
-                    }
 
                     // ==================================
                     // STATUS HANDLER
@@ -646,6 +624,25 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                         }
 
                         continue;
+                    }
+
+                    // ==================================
+                    // NORMAL MESSAGES ONLY
+                    // ==================================
+
+                    if (type !== 'notify') continue;
+
+                    // ==================================
+                    // ANTI DELETE - CACHE ORIGINAL MESSAGE
+                    // ==================================
+
+                    try {
+                        services.protectionService.cacheMessage(message);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] ANTI DELETE CACHE ERROR:`,
+                            error.message
+                        );
                     }
 
                     // ==================================
@@ -795,7 +792,7 @@ console.log('[PAIRING DEBUG] Length:', number.length);
 
         return sock;
 
-    } catch (error) {
+     } catch (error) {
         session.starting = false;
 
         console.error(
