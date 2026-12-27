@@ -12,6 +12,7 @@ const emojisDisponibles = require("../assets/reactionEmojis");
 class AIReactionService {
     constructor(options = {}) {
         this.sessionId = options.sessionId || "default";
+
         this.settings = settingsStore.createSessionStore(
             this.sessionId
         );
@@ -34,6 +35,7 @@ class AIReactionService {
 
     definirSession(sessionId) {
         this.sessionId = sessionId;
+
         this.settings = settingsStore.createSessionStore(
             sessionId
         );
@@ -41,34 +43,34 @@ class AIReactionService {
         this.actualiserParametres();
     }
 
-    
-lireParametresReaction() {
-    try {
-        const donnees = this.settings.readSettings();
+    lireParametresReaction() {
+        try {
+            const donnees = this.settings.readSettings();
 
-        return {
-            ...(donnees.autoReaction || {}),
+            return {
+                // Status React rete endepandan.
+                statusReact:
+                    donnees.automation?.statusReact === true,
 
-            // Le réglage Status React reste indépendant.
-            statusReact:
-                donnees.automation?.statusReact === true
-        };
+                mode: donnees.autoReaction?.mode || "ai",
 
-    } catch (erreur) {
-        console.error(
-            "[AI REACTION] Erreur de lecture :",
-            erreur.message
-        );
+                statusEmojis:
+                    donnees.autoReaction?.statusEmojis || []
+            };
 
-        return {
-            enabled: false,
-            statusReact: false,
-            mode: "ai",
-            statusEmojis: [],
-            autoEmojis: []
-        };
+        } catch (erreur) {
+            console.error(
+                "[STATUS REACTION] Erreur de lecture :",
+                erreur.message
+            );
+
+            return {
+                statusReact: false,
+                mode: "ai",
+                statusEmojis: []
+            };
+        }
     }
-}
 
     choisirEmojiAleatoire(liste = emojisDisponibles) {
         if (!Array.isArray(liste) || liste.length === 0) {
@@ -135,7 +137,7 @@ Règles :
 
         } catch (erreur) {
             console.error(
-                "[AI REACTION] Erreur de sélection :",
+                "[STATUS REACTION] Erreur IA :",
                 erreur.message
             );
 
@@ -166,26 +168,59 @@ Règles :
             return false;
         }
 
+        const cle = message.key;
+
+        if (
+            cle.remoteJid !== "status@broadcast" ||
+            cle.fromMe
+        ) {
+            return false;
+        }
+
+        const identifiant = cle.id;
+
+        if (
+            !identifiant ||
+            this.derniersStatuts.has(identifiant)
+        ) {
+            return false;
+        }
+
+        // Idantifye moun ki pibliye status la.
+        const destinataire =
+            cle.participant ||
+            message.participant;
+
+        if (!destinataire) {
+            console.error(
+                "[STATUS REACTION] Impossible d'identifier l'auteur du statut."
+            );
+            return false;
+        }
+
+        this.derniersStatuts.add(identifiant);
+
         try {
-            const cle = message.key;
+            const contenu = this.extraireContenu(message);
 
-            if (
-                cle.remoteJid !== "status@broadcast" ||
-                cle.fromMe
-            ) {
-                return false;
-            }
+            const emoji = await this.choisirEmoji(contenu);
 
-            const identifiant = cle.id;
+            await this.socket.sendMessage(
+                "status@broadcast",
+                {
+                    react: {
+                        text: emoji,
+                        key: cle
+                    }
+                },
+                {
+                    statusJidList: [destinataire]
+                }
+            );
 
-            if (
-                !identifiant ||
-                this.derniersStatuts.has(identifiant)
-            ) {
-                return false;
-            }
-
-            this.derniersStatuts.add(identifiant);
+            console.log(
+                `[STATUS REACTION] Réaction envoyée : ${emoji} | Auteur : ${destinataire}`
+            );
 
             if (this.derniersStatuts.size > 2000) {
                 const premier =
@@ -194,25 +229,14 @@ Règles :
                 this.derniersStatuts.delete(premier);
             }
 
-            const contenu = this.extraireContenu(message);
-            const emoji = await this.choisirEmoji(contenu);
-
-            await this.socket.sendMessage("status@broadcast", {
-                react: {
-                    text: emoji,
-                    key: cle
-                }
-            });
-
-            console.log(
-                `[AI REACTION] Réaction envoyée : ${emoji}`
-            );
-
             return emoji;
 
         } catch (erreur) {
+            // Pèmèt yon lòt tantativ si premye a echwe.
+            this.derniersStatuts.delete(identifiant);
+
             console.error(
-                "[AI REACTION] Échec de la réaction :",
+                "[STATUS REACTION] Échec de la réaction :",
                 erreur.message
             );
 
@@ -223,9 +247,8 @@ Règles :
     actualiserParametres() {
         const parametres = this.lireParametresReaction();
 
-        this.enabled =
-    parametres.enabled === true ||
-    parametres.statusReact === true;
+        // Status React depann sèlman de switch statusReact la.
+        this.enabled = parametres.statusReact === true;
 
         this.mode = ["ai", "custom"].includes(parametres.mode)
             ? parametres.mode
@@ -235,7 +258,9 @@ Règles :
             parametres.statusEmojis
         )
             ? parametres.statusEmojis.filter(
-                emoji => typeof emoji === "string" && emoji.trim()
+                emoji =>
+                    typeof emoji === "string" &&
+                    emoji.trim()
             )
             : [];
 
@@ -254,9 +279,7 @@ Règles :
         return {
             active: this.enabled,
             mode: this.mode,
-            nombreEmojis: Array.isArray(this.statusEmojis)
-                ? this.statusEmojis.length
-                : 0,
+            nombreEmojis: this.statusEmojis.length,
             intelligenceArtificielle: Boolean(this.aiService)
         };
     }
