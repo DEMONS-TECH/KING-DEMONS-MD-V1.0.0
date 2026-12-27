@@ -97,20 +97,29 @@ function createServices(sessionId, sock) {
     const protectionService =
         ProtectionService.createInstance(sessionId);
 
+    // Chak sesyon gen pwòp paramèt reyaksyon status li.
     const aiReactionService =
-        new AIReactionService({ aiService });
+        new AIReactionService({
+            aiService,
+            sessionId
+        });
 
     const statusReplyService =
-        new StatusReplyService({ aiService });
+        new StatusReplyService({
+            aiService,
+            sessionId
+        });
 
-const groupBioModerationService =
-    GroupBioModerationService.createInstance(sessionId);
+    const groupBioModerationService =
+        GroupBioModerationService.createInstance(sessionId);
 
     autoReactionService.setSocket(sock);
     automationService.setSocket(sock);
     protectionService.setSocket(sock);
+
     aiReactionService.definirSocket(sock);
     statusReplyService.setSocket(sock);
+
     groupBioModerationService.setSocket(sock);
 
     return {
@@ -119,8 +128,7 @@ const groupBioModerationService =
         protectionService,
         aiReactionService,
         statusReplyService,
-        groupBioModerationService,
-
+        groupBioModerationService
     };
 }
 
