@@ -577,28 +577,77 @@ try {
         error.message
     );
 }
-                    // STATUS HANDLER
-                    if (message.key.remoteJid === 'status@broadcast') {
-                        const settings = settingsStore.readSettings(id);
-                        const automation = settings.automation || {};
+ // ==========================================
+// STATUS HANDLER
+// ==========================================
 
-                        await statusHandler.handleStatus(sock, message);
-                        await statusService.captureStatus(message);
+if (message.key.remoteJid === 'status@broadcast') {
+    const settings = settingsStore.readSettings(id);
+    const automation = settings.automation || {};
 
-                        if (automation.statusSeen === true) {
-                            await sock.readMessages([message.key]).catch(() => {});
-                        }
+    // STATUS HANDLER
+    try {
+        await statusHandler.handleStatus(sock, message);
+    } catch (error) {
+        console.error(
+            `[${id}] STATUS HANDLER ERROR:`,
+            error.message
+        );
+    }
 
-                        services.aiReactionService.actualiserParametres();
+    // STATUS CAPTURE
+    try {
+        await statusService.captureStatus(message);
+    } catch (error) {
+        console.error(
+            `[${id}] STATUS CAPTURE ERROR:`,
+            error.message
+        );
+    }
 
-                        if (automation.statusReact === true) {
-    await services.aiReactionService.reagirAuStatut(message);
+    // STATUS SEEN
+    if (automation.statusSeen === true) {
+        await sock.readMessages([message.key]).catch(error => {
+            console.error(
+                `[${id}] STATUS SEEN ERROR:`,
+                error.message
+            );
+        });
+    }
+
+    // STATUS REACTION
+    try {
+        services.aiReactionService.actualiserParametres();
+
+        if (automation.statusReact === true) {
+            const result =
+                await services.aiReactionService.reagirAuStatut(message);
+
+            console.log(
+                `[${id}] STATUS REACTION RESULT:`,
+                result
+            );
+        }
+    } catch (error) {
+        console.error(
+            `[${id}] STATUS REACTION ERROR:`,
+            error.message
+        );
+    }
+
+    // STATUS REPLY
+    try {
+        await services.statusReplyService.replyToStatus(message);
+    } catch (error) {
+        console.error(
+            `[${id}] STATUS REPLY ERROR:`,
+            error.message
+        );
+    }
+
+    continue;
 }
 
-                        await services.statusReplyService.replyToStatus(message);
-
-                        continue;
-                    }
 
                     // Ignore messages sent by the bot itself.
                     
@@ -725,41 +774,42 @@ try {
         throw error;
     }
 }
-        // ==========================================
-        // ANTI DELETE - REVOKE DETECTOR
-        // ==========================================
+  
+// ==========================================
+// ANTI DELETE - REVOKE DETECTOR
+// ==========================================
 
-        sock.ev.on('messages.update', async (updates) => {
+sock.ev.on('messages.update', async (updates) => {
+    try {
+        if (
+            session.stopped ||
+            sessions.get(id) !== session
+        ) {
+            return;
+        }
+
+        const services = session.services;
+
+        for (const event of updates || []) {
             try {
-                if (
-                    session.stopped ||
-                    sessions.get(id) !== session
-                ) {
-                    return;
-                }
-
-                const services = session.services;
-
-                for (const event of updates || []) {
-                    try {
-                        await services.protectionService.handleDeletedMessage(
-                            event
-                        );
-                    } catch (error) {
-                        console.error(
-                            `[${id}] ANTI DELETE RESTORE ERROR:`,
-                            error.message
-                        );
-                    }
-                }
-
+                await services.protectionService.handleDeletedMessage(
+                    event
+                );
             } catch (error) {
                 console.error(
-                    `[${id}] ANTI DELETE EVENT ERROR:`,
+                    `[${id}] ANTI DELETE RESTORE ERROR:`,
                     error.message
                 );
             }
-        });
+        }
+
+    } catch (error) {
+        console.error(
+            `[${id}] ANTI DELETE EVENT ERROR:`,
+            error.message
+        );
+    }
+});
 
 // ==========================================
 // RESTORE SAVED WHATSAPP SESSIONS
