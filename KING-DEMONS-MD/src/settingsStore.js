@@ -23,7 +23,8 @@ const DEFAULT_SETTINGS = {
     autoReaction: {
         enabled: false,
         mode: 'ai',
-        cooldown: 3000
+        statusEmojis: [],
+        autoEmojis: []
     },
 
     automation: {
