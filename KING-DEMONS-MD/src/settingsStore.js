@@ -38,24 +38,37 @@ const DEFAULT_SETTINGS = {
         autoBlock: false,
         excludedNumbers: '',
         antiSpam: false,
+
         antiDelete: {
             enabled: false,
             mode: 'all',
             action: 'same-chat'
         },
+
         antiLink: false,
+
         antiBot: {
             enabled: false,
             action: 'delete'
         },
+
         antiBug: false,
         antiCall: false,
+
         groupAdmin: '',
         groupOpen: '',
         groupClose: '',
         groupBio: ''
     }
 };
+
+function isObject(value) {
+    return (
+        value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value)
+    );
+}
 
 function normalizeSessionId(sessionId = 'default') {
     const id = String(sessionId).trim();
@@ -79,9 +92,10 @@ function getSettingsFile(sessionId = 'default') {
 }
 
 function mergeSettings(saved = {}) {
-    const source =
-        saved && typeof saved === 'object' &&
-        !Array.isArray(saved) ? saved : {};
+    const source = isObject(saved) ? saved : {};
+    const sourceAutomation = isObject(source.automation)
+        ? source.automation
+        : {};
 
     return {
         ...DEFAULT_SETTINGS,
@@ -89,21 +103,27 @@ function mergeSettings(saved = {}) {
 
         autoReaction: {
             ...DEFAULT_SETTINGS.autoReaction,
-            ...(source.autoReaction || {})
+            ...(isObject(source.autoReaction)
+                ? source.autoReaction
+                : {})
         },
 
         automation: {
             ...DEFAULT_SETTINGS.automation,
-            ...(source.automation || {}),
+            ...sourceAutomation,
 
             antiDelete: {
                 ...DEFAULT_SETTINGS.automation.antiDelete,
-                ...(source.automation?.antiDelete || {})
+                ...(isObject(sourceAutomation.antiDelete)
+                    ? sourceAutomation.antiDelete
+                    : {})
             },
 
             antiBot: {
                 ...DEFAULT_SETTINGS.automation.antiBot,
-                ...(source.automation?.antiBot || {})
+                ...(isObject(sourceAutomation.antiBot)
+                    ? sourceAutomation.antiBot
+                    : {})
             }
         }
     };
@@ -153,26 +173,70 @@ function writeSettings(value, sessionId = 'default') {
     ensureDirectory(id);
 
     const merged = mergeSettings(value);
-    const temporaryFile = `${file}.tmp`;
+    const temporaryFile =
+        `${file}.${process.pid}.${Date.now()}.tmp`;
 
-    fs.writeFileSync(
-        temporaryFile,
-        JSON.stringify(merged, null, 2),
-        'utf8'
-    );
+    try {
+        fs.writeFileSync(
+            temporaryFile,
+            JSON.stringify(merged, null, 2),
+            'utf8'
+        );
 
-    fs.renameSync(temporaryFile, file);
+        fs.renameSync(temporaryFile, file);
 
-    return merged;
+        return merged;
+
+    } catch (error) {
+        if (fs.existsSync(temporaryFile)) {
+            fs.unlinkSync(temporaryFile);
+        }
+
+        throw error;
+    }
 }
 
 function updateSettings(updates, sessionId = 'default') {
+    if (!isObject(updates)) {
+        throw new Error('Paramèt pou mete ajou yo pa valab.');
+    }
+
     const current = readSettings(sessionId);
 
-    return writeSettings({
+    const next = {
         ...current,
-        ...updates
-    }, sessionId);
+        ...updates,
+
+        autoReaction: {
+            ...current.autoReaction,
+            ...(isObject(updates.autoReaction)
+                ? updates.autoReaction
+                : {})
+        },
+
+        automation: {
+            ...current.automation,
+            ...(isObject(updates.automation)
+                ? updates.automation
+                : {}),
+
+            antiDelete: {
+                ...current.automation.antiDelete,
+                ...(isObject(updates.automation?.antiDelete)
+                    ? updates.automation.antiDelete
+                    : {})
+            },
+
+            antiBot: {
+                ...current.automation.antiBot,
+                ...(isObject(updates.automation?.antiBot)
+                    ? updates.automation.antiBot
+                    : {})
+            }
+        }
+    };
+
+    return writeSettings(next, sessionId);
 }
 
 function deleteSettings(sessionId = 'default') {
@@ -185,7 +249,6 @@ function deleteSettings(sessionId = 'default') {
     return true;
 }
 
-// Kreye yon depo paramèt apa pou chak sesyon.
 function createSessionStore(sessionId) {
     const id = normalizeSessionId(sessionId);
 
