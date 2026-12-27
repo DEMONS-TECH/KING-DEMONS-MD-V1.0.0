@@ -22,6 +22,14 @@ const emojisDisponibles = require("../assets/reactionEmojis");
 
 const { spawn } = require("child_process");
 const ffmpegPath = require("ffmpeg-static");
+const fs = require("fs");
+const path = require("path");
+const sharp = require("sharp");
+
+const STICKER_DIR = path.join(
+    __dirname,
+    "../assets/status-stickers"
+);
 
 // =====================================
 // CONFIGURATION
@@ -409,7 +417,203 @@ Retourne uniquement un emoji.
     }
 
     // =====================================
-    // REPLY TO STATUS
+    // GET AVAILABLE STATUS STICKERS
+    // =====================================
+
+    getStickerFiles() {
+        if (!fs.existsSync(STICKER_DIR)) {
+            return [];
+        }
+
+        return fs.readdirSync(STICKER_DIR)
+            .filter(file => /\.webp$/i.test(file))
+            .map(file => path.join(STICKER_DIR, file));
+    }
+
+    // =====================================
+    // RANDOM STICKER FALLBACK
+    // =====================================
+
+    choisirStickerAleatoire(files) {
+        if (!files.length) {
+            throw new Error("Aucun sticker disponible.");
+        }
+
+        const index = Math.floor(Math.random() * files.length);
+
+        return files[index];
+    }
+
+    // =====================================
+    // CREATE STICKER CONTACT SHEET
+    // =====================================
+
+    async creerContactSheet(files) {
+        const columns = 10;
+        const cellWidth = 100;
+        const cellHeight = 110;
+        const rows = Math.ceil(files.length / columns);
+
+        const overlays = [];
+
+        for (let i = 0; i < files.length; i++) {
+            const x = (i % columns) * cellWidth;
+            const y = Math.floor(i / columns) * cellHeight;
+
+            const sticker = await sharp(files[i])
+                .resize(88, 88, {
+                    fit: "contain",
+                    background: {
+                        r: 255,
+                        g: 255,
+                        b: 255,
+                        alpha: 0
+                    }
+                })
+                .png()
+                .toBuffer();
+
+            overlays.push({
+                input: sticker,
+                left: x + 6,
+                top: y
+            });
+
+            const label = Buffer.from(`
+                <svg width="100" height="22">
+                    <rect width="100" height="22" fill="#222"/>
+                    <text x="50" y="16"
+                        font-size="14"
+                        text-anchor="middle"
+                        fill="white">${i + 1}</text>
+                </svg>
+            `);
+
+            overlays.push({
+                input: label,
+                left: x,
+                top: y + 88
+            });
+        }
+
+        return sharp({
+            create: {
+                width: columns * cellWidth,
+                height: rows * cellHeight,
+                channels: 4,
+                background: {
+                    r: 255,
+                    g: 255,
+                    b: 255,
+                    alpha: 1
+                }
+            }
+        })
+            .composite(overlays)
+            .jpeg({ quality: 75 })
+            .toBuffer();
+    }
+
+    // =====================================
+    // AI STICKER SELECTION
+    // =====================================
+
+    async choisirStickerAvecAI(message, files) {
+        const client = this.getOpenAI();
+
+        const contactSheet = await this.creerContactSheet(files);
+
+        const content = this.unwrapMessage(message);
+        const texte = this.extraireTexte(message);
+        const media = this.getMediaInfo(message);
+
+        const userContent = [
+            {
+                type: "text",
+                text: `
+Tu dois choisir UN SEUL sticker dans cette collection.
+
+Le Status WhatsApp contient :
+${texte || "Aucun texte"}
+
+Voici la collection des stickers numérotés.
+Analyse le Status et choisis le sticker qui correspond
+le mieux à son contenu, son émotion et son contexte.
+
+Règles :
+- Choisis uniquement un numéro visible dans la collection.
+- Ne choisis pas plusieurs stickers.
+- Retourne uniquement le numéro.
+`
+            }
+        ];
+
+        if (media) {
+            let statusBuffer = await this.telechargerMedia(message);
+
+            if (media.type === "video") {
+                statusBuffer = await this.extraireImageVideo(statusBuffer);
+            }
+
+            if (media.type === "video") {
+                // La frame extraite est une image JPEG.
+            }
+
+            const statusMime = media.type === "video"
+                ? "image/jpeg"
+                : media.mimetype;
+
+            userContent.push({
+                type: "image_url",
+                image_url: {
+                    url: `data:${statusMime};base64,${statusBuffer.toString("base64")}`,
+                    detail: "low"
+                }
+            });
+        }
+
+        userContent.push({
+            type: "image_url",
+            image_url: {
+                url: `data:image/jpeg;base64,${contactSheet.toString("base64")}`,
+                detail: "high"
+            }
+        });
+
+        const response = await client.chat.completions.create({
+            model: "gpt-4o-mini",
+            temperature: 0,
+            max_tokens: 20,
+            messages: [
+                {
+                    role: "user",
+                    content: userContent
+                }
+            ]
+        });
+
+        const result =
+            response.choices[0]?.message?.content || "";
+
+        const match = result.match(/\b\d+\b/);
+
+        if (!match) {
+            throw new Error("L'IA n'a pas retourné de numéro valide.");
+        }
+
+        const index = Number(match[0]) - 1;
+
+        if (index < 0 || index >= files.length) {
+            throw new Error("Numéro de sticker invalide.");
+        }
+
+        return files[index];
+    }
+
+
+ 
+    // =====================================
+    // REPLY TO STATUS WITH ONE STICKER
     // =====================================
 
     async replyToStatus(message) {
@@ -433,7 +637,9 @@ Retourne uniquement un emoji.
             return false;
         }
 
-        if (this.processedStatuses.has(statusId)) {
+        const uniqueId = `${participant}:${statusId}`;
+
+        if (this.processedStatuses.has(uniqueId)) {
             return false;
         }
 
@@ -445,21 +651,56 @@ Retourne uniquement un emoji.
             return false;
         }
 
-        // Prevent duplicate processing
-        this.processedStatuses.add(statusId);
+        // Bloque immédiatement les doublons.
+        this.processedStatuses.add(uniqueId);
 
         try {
             console.log(
-                `[STATUS REPLY] Analysing Status from ${participant}`
+                `[STATUS REPLY] Analyse du Status : ${participant}`
             );
 
-            const emoji = await this.analyserStatus(message);
+            const files = this.getStickerFiles();
 
-            // Reply privately and quote original Status
+            if (!files.length) {
+                throw new Error("Le dossier status-stickers est vide.");
+            }
+
+            let stickerPath;
+
+            // AI : sélection du sticker correspondant.
+            try {
+                stickerPath = await this.choisirStickerAvecAI(
+                    message,
+                    files
+                );
+
+                console.log(
+                    "[STATUS REPLY] Sticker sélectionné par IA."
+                );
+
+            } catch (aiError) {
+                console.log(
+                    "[STATUS REPLY] IA indisponible, sélection aléatoire :",
+                    aiError.message
+                );
+
+                stickerPath = this.choisirStickerAleatoire(files);
+            }
+
+            const stickerBuffer = await fs.promises.readFile(
+                stickerPath
+            );
+
+            if (!stickerBuffer.length) {
+                throw new Error("Le sticker sélectionné est vide.");
+            }
+
+            // Un seul sticker, avec le Status original en aperçu.
             await this.socket.sendMessage(
                 participant,
                 {
-                    text: emoji
+                    sticker: stickerBuffer,
+                    mimetype: "image/webp"
                 },
                 {
                     quoted: message
@@ -469,22 +710,22 @@ Retourne uniquement un emoji.
             this.lastReplies.set(participant, Date.now());
 
             console.log(
-                `[STATUS REPLY] Reply sent: ${emoji}`
+                `[STATUS REPLY] Sticker envoyé : ${path.basename(stickerPath)}`
             );
 
-            return emoji;
+            return true;
 
         } catch (error) {
-            this.processedStatuses.delete(statusId);
+            this.processedStatuses.delete(uniqueId);
 
             console.error(
-                "[STATUS REPLY] Error:",
+                "[STATUS REPLY] Erreur :",
                 error.message
             );
 
             return false;
+
         } finally {
-            // Limit memory usage
             if (this.processedStatuses.size > 1000) {
                 const first =
                     this.processedStatuses.values().next().value;
