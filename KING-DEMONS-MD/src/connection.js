@@ -565,6 +565,18 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                 try {
                     if (!message?.key) continue;
 
+// ==================================
+// ANTI DELETE - CACHE ORIGINAL MESSAGE
+// ==================================
+
+try {
+    services.protectionService.cacheMessage(message);
+} catch (error) {
+    console.error(
+        `[${id}] ANTI DELETE CACHE ERROR:`,
+        error.message
+    );
+}
                     // STATUS HANDLER
                     if (message.key.remoteJid === 'status@broadcast') {
                         const settings = settingsStore.readSettings(id);
@@ -713,6 +725,41 @@ try {
         throw error;
     }
 }
+        // ==========================================
+        // ANTI DELETE - REVOKE DETECTOR
+        // ==========================================
+
+        sock.ev.on('messages.update', async (updates) => {
+            try {
+                if (
+                    session.stopped ||
+                    sessions.get(id) !== session
+                ) {
+                    return;
+                }
+
+                const services = session.services;
+
+                for (const event of updates || []) {
+                    try {
+                        await services.protectionService.handleDeletedMessage(
+                            event
+                        );
+                    } catch (error) {
+                        console.error(
+                            `[${id}] ANTI DELETE RESTORE ERROR:`,
+                            error.message
+                        );
+                    }
+                }
+
+            } catch (error) {
+                console.error(
+                    `[${id}] ANTI DELETE EVENT ERROR:`,
+                    error.message
+                );
+            }
+        });
 
 // ==========================================
 // RESTORE SAVED WHATSAPP SESSIONS
