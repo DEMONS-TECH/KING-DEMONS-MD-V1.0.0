@@ -579,12 +579,9 @@ console.log('[PAIRING DEBUG] Length:', number.length);
 
                         services.aiReactionService.actualiserParametres();
 
-                        if (
-                            automation.statusReact === true ||
-                            settings.autoReaction?.enabled === true
-                        ) {
-                            await services.aiReactionService.reagirAuStatut(message);
-                        }
+                        if (automation.statusReact === true) {
+    await services.aiReactionService.reagirAuStatut(message);
+}
 
                         await services.statusReplyService.replyToStatus(message);
 
