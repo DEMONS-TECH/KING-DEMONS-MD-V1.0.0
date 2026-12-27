@@ -19,6 +19,8 @@ const AutoReactionService = require('../service/autoReactionService');
 const AutomationService = require('../service/automationService');
 const ProtectionService = require('../service/protectionService');
 const StatusReplyService = require('../service/statusReplyService');
+const GroupBioModerationService =
+    require('../service/groupBioModerationService');
 
 const statusHandler = require('./statusHadler');
 const statusService = require('../service/statusService');
@@ -101,18 +103,24 @@ function createServices(sessionId, sock) {
     const statusReplyService =
         new StatusReplyService({ aiService });
 
+const groupBioModerationService =
+    GroupBioModerationService.createInstance(sessionId);
+
     autoReactionService.setSocket(sock);
     automationService.setSocket(sock);
     protectionService.setSocket(sock);
     aiReactionService.definirSocket(sock);
     statusReplyService.setSocket(sock);
+    groupBioModerationService.setSocket(sock);
 
     return {
         autoReactionService,
         automationService,
         protectionService,
         aiReactionService,
-        statusReplyService
+        statusReplyService,
+        groupBioModerationService,
+
     };
 }
 
@@ -590,6 +598,19 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                             error
                         );
                     }
+
+// ==================================
+// GROUP BIO MODERATION
+// ==================================
+
+try {
+    await services.groupBioModerationService.processMessage(message);
+} catch (error) {
+    console.error(
+        `[${id}] GROUP BIO MODERATION ERROR:`,
+        error.message
+    );
+}
 
                     // ==================================
                     // PROTECTION SERVICE
