@@ -63,19 +63,30 @@ class AutoReactionService {
         return '[Message sans texte]';
     }
 
-    chooseRandomEmoji() {
-        if (
-            !Array.isArray(emojisDisponibles) ||
-            emojisDisponibles.length === 0
-        ) {
+    getCustomEmojis() {
+        const settings = this.getSettings();
+
+        const customEmojis = settings.autoReaction?.autoEmojis;
+
+        if (Array.isArray(customEmojis)) {
+            return customEmojis.filter(
+                emoji => typeof emoji === 'string' && emoji.trim()
+            );
+        }
+
+        return [];
+    }
+
+    chooseRandomEmoji(emojiList = emojisDisponibles) {
+        if (!Array.isArray(emojiList) || emojiList.length === 0) {
             return '❤️';
         }
 
         const index = Math.floor(
-            Math.random() * emojisDisponibles.length
+            Math.random() * emojiList.length
         );
 
-        return emojisDisponibles[index];
+        return emojiList[index];
     }
 
     async chooseAIEmoji(messageText) {
@@ -213,9 +224,19 @@ Règles :
             const mode =
                 settings.autoReaction?.mode || 'ai';
 
-            const emoji = mode === 'random'
-                ? this.chooseRandomEmoji()
-                : await this.chooseAIEmoji(messageText);
+            let emoji;
+
+            if (mode === 'custom') {
+                const customEmojis = this.getCustomEmojis();
+
+                emoji = this.chooseRandomEmoji(
+                    customEmojis.length > 0
+                        ? customEmojis
+                        : emojisDisponibles
+                );
+            } else {
+                emoji = await this.chooseAIEmoji(messageText);
+            }
 
             await sock.sendMessage(jid, {
                 react: {
