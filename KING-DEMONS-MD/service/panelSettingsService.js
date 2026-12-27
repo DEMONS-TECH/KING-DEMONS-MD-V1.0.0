@@ -325,7 +325,7 @@ function saveSettings(body = {}, sessionId = 'default') {
                 groupBio: getString(
                     automationInput.groupBio,
                     currentAutomation.groupBio || '',
-                    10 000
+                    10000
                 )
             }
         };
