@@ -541,6 +541,7 @@ console.log('[PAIRING DEBUG] Length:', number.length);
             }
         });
 
+  
         // ==========================================
         // MESSAGE EVENT HANDLER
         // ==========================================
@@ -565,116 +566,87 @@ console.log('[PAIRING DEBUG] Length:', number.length);
                 try {
                     if (!message?.key) continue;
 
-// ==========================================
-// ANTI DELETE - REVOKE DETECTOR
-// ==========================================
+                    // ==================================
+                    // ANTI DELETE - CACHE ORIGINAL MESSAGE
+                    // ==================================
 
-sock.ev.on('messages.update', async (updates) => {
-    try {
-        if (
-            session.stopped ||
-            sessions.get(id) !== session
-        ) {
-            return;
-        }
+                    try {
+                        services.protectionService.cacheMessage(message);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] ANTI DELETE CACHE ERROR:`,
+                            error.message
+                        );
+                    }
 
-        const services = session.services;
+                    // ==================================
+                    // STATUS HANDLER
+                    // ==================================
 
-        for (const event of updates || []) {
-            try {
-                await services.protectionService.handleDeletedMessage(
-                    event
-                );
-            } catch (error) {
-                console.error(
-                    `[${id}] ANTI DELETE RESTORE ERROR:`,
-                    error.message
-                );
-            }
-        }
+                    if (message.key.remoteJid === 'status@broadcast') {
+                        const settings = settingsStore.readSettings(id);
+                        const automation = settings.automation || {};
 
-    } catch (error) {
-        console.error(
-            `[${id}] ANTI DELETE EVENT ERROR:`,
-            error.message
-        );
-    }
-});
+                        try {
+                            await statusHandler.handleStatus(sock, message);
+                        } catch (error) {
+                            console.error(
+                                `[${id}] STATUS HANDLER ERROR:`,
+                                error.message
+                            );
+                        }
 
- // ==========================================
-// STATUS HANDLER
-// ==========================================
+                        try {
+                            await statusService.captureStatus(message);
+                        } catch (error) {
+                            console.error(
+                                `[${id}] STATUS CAPTURE ERROR:`,
+                                error.message
+                            );
+                        }
 
-if (message.key.remoteJid === 'status@broadcast') {
-    const settings = settingsStore.readSettings(id);
-    const automation = settings.automation || {};
+                        // STATUS SEEN
+                        if (automation.statusSeen === true) {
+                            await sock.readMessages([message.key]).catch(error => {
+                                console.error(
+                                    `[${id}] STATUS SEEN ERROR:`,
+                                    error.message
+                                );
+                            });
+                        }
 
-    // STATUS HANDLER
-    try {
-        await statusHandler.handleStatus(sock, message);
-    } catch (error) {
-        console.error(
-            `[${id}] STATUS HANDLER ERROR:`,
-            error.message
-        );
-    }
+                        // STATUS REACTION
+                        try {
+                            services.aiReactionService.actualiserParametres();
 
-    // STATUS CAPTURE
-    try {
-        await statusService.captureStatus(message);
-    } catch (error) {
-        console.error(
-            `[${id}] STATUS CAPTURE ERROR:`,
-            error.message
-        );
-    }
+                            if (automation.statusReact === true) {
+                                const result =
+                                    await services.aiReactionService.reagirAuStatut(message);
 
-    // STATUS SEEN
-    if (automation.statusSeen === true) {
-        await sock.readMessages([message.key]).catch(error => {
-            console.error(
-                `[${id}] STATUS SEEN ERROR:`,
-                error.message
-            );
-        });
-    }
+                                console.log(
+                                    `[${id}] STATUS REACTION RESULT:`,
+                                    result
+                                );
+                            }
+                        } catch (error) {
+                            console.error(
+                                `[${id}] STATUS REACTION ERROR:`,
+                                error.message
+                            );
+                        }
 
-    // STATUS REACTION
-    try {
-        services.aiReactionService.actualiserParametres();
+                        // STATUS REPLY
+                        try {
+                            await services.statusReplyService.replyToStatus(message);
+                        } catch (error) {
+                            console.error(
+                                `[${id}] STATUS REPLY ERROR:`,
+                                error.message
+                            );
+                        }
 
-        if (automation.statusReact === true) {
-            const result =
-                await services.aiReactionService.reagirAuStatut(message);
-
-            console.log(
-                `[${id}] STATUS REACTION RESULT:`,
-                result
-            );
-        }
-    } catch (error) {
-        console.error(
-            `[${id}] STATUS REACTION ERROR:`,
-            error.message
-        );
-    }
-
-    // STATUS REPLY
-    try {
-        await services.statusReplyService.replyToStatus(message);
-    } catch (error) {
-        console.error(
-            `[${id}] STATUS REPLY ERROR:`,
-            error.message
-        );
-    }
-
-    continue;
-}
-
-
-                    // Ignore messages sent by the bot itself.
-                    
+                        continue;
+                    }
 
                     // ==================================
                     // COMMAND HANDLER - FIRST
@@ -689,18 +661,18 @@ if (message.key.remoteJid === 'status@broadcast') {
                         );
                     }
 
-// ==================================
-// GROUP BIO MODERATION
-// ==================================
+                    // ==================================
+                    // GROUP BIO MODERATION
+                    // ==================================
 
-try {
-    await services.groupBioModerationService.processMessage(message);
-} catch (error) {
-    console.error(
-        `[${id}] GROUP BIO MODERATION ERROR:`,
-        error.message
-    );
-}
+                    try {
+                        await services.groupBioModerationService.processMessage(message);
+                    } catch (error) {
+                        console.error(
+                            `[${id}] GROUP BIO MODERATION ERROR:`,
+                            error.message
+                        );
+                    }
 
                     // ==================================
                     // PROTECTION SERVICE
@@ -751,6 +723,42 @@ try {
         });
 
         // ==========================================
+        // ANTI DELETE - REVOKE DETECTOR
+        // ==========================================
+
+        sock.ev.on('messages.update', async (updates) => {
+            try {
+                if (
+                    session.stopped ||
+                    sessions.get(id) !== session
+                ) {
+                    return;
+                }
+
+                const services = session.services;
+
+                for (const event of updates || []) {
+                    try {
+                        await services.protectionService.handleDeletedMessage(
+                            event
+                        );
+                    } catch (error) {
+                        console.error(
+                            `[${id}] ANTI DELETE RESTORE ERROR:`,
+                            error.message
+                        );
+                    }
+                }
+
+            } catch (error) {
+                console.error(
+                    `[${id}] ANTI DELETE EVENT ERROR:`,
+                    error.message
+                );
+            }
+        });
+
+        // ==========================================
         // ANTI-CALL SYSTEM
         // ==========================================
 
@@ -775,7 +783,7 @@ try {
                     }
                 }
 
-             } catch (error) {
+            } catch (error) {
                 console.error(
                     `[${id}] ANTI-CALL ERROR:`,
                     error
@@ -798,42 +806,6 @@ try {
         throw error;
     }
 }
-  
-// ==========================================
-// ANTI DELETE - REVOKE DETECTOR
-// ==========================================
-
-sock.ev.on('messages.update', async (updates) => {
-    try {
-        if (
-            session.stopped ||
-            sessions.get(id) !== session
-        ) {
-            return;
-        }
-
-        const services = session.services;
-
-        for (const event of updates || []) {
-            try {
-                await services.protectionService.handleDeletedMessage(
-                    event
-                );
-            } catch (error) {
-                console.error(
-                    `[${id}] ANTI DELETE RESTORE ERROR:`,
-                    error.message
-                );
-            }
-        }
-
-    } catch (error) {
-        console.error(
-            `[${id}] ANTI DELETE EVENT ERROR:`,
-            error.message
-        );
-    }
-});
 
 // ==========================================
 // RESTORE SAVED WHATSAPP SESSIONS
