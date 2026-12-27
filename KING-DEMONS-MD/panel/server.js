@@ -805,7 +805,7 @@ app.get("/api/bot-status", requirePanelAccess, (req, res) => {
 app.get("/api/settings", requirePanelAccess, (req, res) => {
     try {
         const sessionId = req.session?.isAdmin === true
-            ? 'default'
+            ? "default"
             : req.session.panelConnectionId;
 
         return res.json({
@@ -827,41 +827,7 @@ app.get("/api/settings", requirePanelAccess, (req, res) => {
 app.post("/api/settings", requirePanelAccess, (req, res) => {
     try {
         const sessionId = req.session?.isAdmin === true
-            ? 'default'
-            : req.session.panelConnectionId;
-
-        const result = panelSettingsService.saveSettings(
-            req.body || {},
-            sessionId
-        );
-
-        if (!result.success) {
-            return res.status(result.status || 400).json({
-                success: false,
-                message: result.message
-            });
-        }
-
-        return res.json({
-            success: true,
-            settings: panelSettingsService.getSettings(sessionId)
-        });
-
-    } catch (error) {
-        console.error("[PANEL] Read settings error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to read settings."
-        });
-    }
-});
-
-// SAVE SETTINGS
-app.post("/api/settings", requirePanelAccess, (req, res) => {
-    try {
-        const sessionId = req.session?.isAdmin === true
-            ? 'default'
+            ? "default"
             : req.session.panelConnectionId;
 
         const result = panelSettingsService.saveSettings(
