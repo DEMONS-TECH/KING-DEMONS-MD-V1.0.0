@@ -744,31 +744,26 @@
 
                     <h3>⚡ SYSTEM AUTOMATION</h3>
 
-                    <div class="automation-subsection">
-                        <h4>🤖 AI AUTO REACTION</h4>
-                        <label class="switch-row" for="autoReactionEnabled">
-                            <span>Activer les réactions automatiques</span>
-                            <input type="checkbox" id="autoReactionEnabled">
-                        </label>
-                        <label for="autoReactionMode">MODE DE RÉACTION</label>
-                        <select id="autoReactionMode">
-                            <option value="ai">Intelligence artificielle</option>
-                            <option value="random">Sélection aléatoire</option>
-                        </select>
- 
-<label for="autoReactionEmojis">🎭 LIS EMOJI POU REYAKSYON</label>
+<div class="automation-subsection">
+    <h4>🤖 RÉACTION AUTOMATIQUE</h4>
 
-<textarea
-    id="autoReactionEmojis"
-    class="wide-textarea"
-    rows="4"
-    maxlength="400"
-    placeholder="❤️, 🔥, 😍, 😂, 💯, 🥰"
-></textarea>
+    <label class="switch-row" for="autoReactionEnabled">
+        <span>Activer les réactions automatiques</span>
+        <input type="checkbox" id="autoReactionEnabled">
+    </label>
 
-<p>Bot la ap chwazi yon emoji o aza nan lis ou antre a.</p>
+    <label for="autoReactionMode">MODE DE RÉACTION</label>
+    <select id="autoReactionMode">
+        <option value="ai">Intelligence artificielle</option>
+        <option value="custom">Sélection personnalisée</option>
+    </select>
 
-                    </div>
+    <p>
+        L'intelligence artificielle sélectionne automatiquement
+        les emojis adaptés. Vous pouvez également utiliser
+        votre propre sélection d'emojis.
+    </p>
+</div>
 
 
                     <label class="switch-row">
