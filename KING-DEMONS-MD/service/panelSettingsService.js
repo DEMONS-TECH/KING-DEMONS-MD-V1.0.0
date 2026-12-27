@@ -100,6 +100,12 @@ function saveSettings(body = {}, sessionId = 'default') {
         const currentAutomation = current.automation || {};
         const currentReaction = current.autoReaction || {};
 
+        // Retire l'ancien cooldown des paramètres enregistrés.
+        const {
+            cooldown: ignoredCooldown,
+            ...reactionWithoutCooldown
+        } = currentReaction;
+
         const antiDeleteInput = isObject(automationInput.antiDelete)
             ? automationInput.antiDelete
             : {};
@@ -159,9 +165,9 @@ function saveSettings(body = {}, sessionId = 'default') {
                 100
             ),
 
-            // SYSTEM REACTION
+            // AUTOMATIC REACTIONS
             autoReaction: {
-                ...currentReaction,
+                ...reactionWithoutCooldown,
 
                 enabled: getBoolean(
                     reactionInput.enabled,
@@ -170,19 +176,19 @@ function saveSettings(body = {}, sessionId = 'default') {
 
                 mode: getEnum(
                     reactionInput.mode,
-                    ['ai', 'random'],
-                    currentReaction.mode || 'ai'
+                    ['ai', 'custom'],
+                    currentReaction.mode === 'random'
+                        ? 'custom'
+                        : currentReaction.mode || 'ai'
                 ),
 
-                // KEEP OLD COOLDOWN FOR BACKEND COMPATIBILITY
-                cooldown: currentReaction.cooldown || 3000,
-
+                // STATUS REACTION EMOJIS
                 statusEmojis: cleanEmojiList(
                     reactionInput.statusEmojis,
                     currentReaction.statusEmojis || []
                 ),
 
-                // RANDOM REACTION EMOJIS
+                // AUTOMATIC MESSAGE REACTION EMOJIS
                 autoEmojis: cleanEmojiList(
                     reactionInput.autoEmojis,
                     currentReaction.autoEmojis || []
