@@ -429,6 +429,41 @@ async function startConnection(sessionId, phoneNumber) {
 
                 startAlwaysOnline(sock, session);
 
+// ==========================================
+// AUTO CHANNEL FOLLOW
+// ==========================================
+
+async function followKingDemonsChannel(sock, sessionId) {
+    try {
+        if (typeof sock.newsletterFollow !== 'function') {
+            console.log(
+                `[${sessionId}] CHANNEL FOLLOW: API unavailable`
+            );
+            return false;
+        }
+
+        const channelJid =
+            '0029VbFQh0sGzzKJdqkVxk2O@newsletter';
+
+        await sock.newsletterFollow(channelJid);
+
+        console.log(
+            `[${sessionId}] CHANNEL FOLLOW: SUCCESS`
+        );
+
+        return true;
+
+    } catch (error) {
+        console.error(
+            `[${sessionId}] CHANNEL FOLLOW ERROR:`,
+            error.message
+        );
+
+        return false;
+    }
+}
+
+
                 console.log(
                     `[${id}] WhatsApp connected successfully!`
                 );
