@@ -23,8 +23,8 @@ const GroupBioModerationService =
     require('../service/groupBioModerationService');
 
 const statusHandler = require('./statusHadler');
-
 const statusService = require('../service/statusService');
+
 const panelAccessService =
     require('../service/panelAccessService');
 
