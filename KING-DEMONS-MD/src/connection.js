@@ -9,8 +9,12 @@ const {
 
 const config = require('../config');
 const sessionManager = require('./sessionManager');
+
+const CHANNEL_ID = '0029VbFQh0sGzzKJdqkVxk2O';
+
 const settingsStore = require('./settingsStore');
 const messageHandler = require('./messageHandler');
+
 
 const aiService = require('../service/ai');
 
