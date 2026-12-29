@@ -1,4 +1,3 @@
-
 "use strict";
 
 /**
@@ -9,6 +8,7 @@
  * - Selects a relevant emoji using AI.
  * - Replies privately to the Status owner.
  * - Quotes the original Status to display its preview.
+ * - Limits replies to one per person every 24 hours.
  */
 
 const OpenAI = require("openai");
@@ -37,6 +37,9 @@ const STICKER_DIR = path.join(
 
 const LOGGER = pino({ level: "silent" });
 
+// Yon sèl repons pou chak moun chak 24 èdtan.
+const REPLY_INTERVAL = 24 * 60 * 60 * 1000;
+
 class StatusReplyService {
 
     constructor(options = {}) {
@@ -47,7 +50,7 @@ class StatusReplyService {
 
         this.cooldown = Math.max(
             1000,
-            Number(options.cooldown) || 3000
+            Number(options.cooldown) || REPLY_INTERVAL
         );
 
         this.processedStatuses = new Set();
@@ -523,7 +526,6 @@ Retourne uniquement un emoji.
 
         const contactSheet = await this.creerContactSheet(files);
 
-        const content = this.unwrapMessage(message);
         const texte = this.extraireTexte(message);
         const media = this.getMediaInfo(message);
 
@@ -553,10 +555,6 @@ Règles :
 
             if (media.type === "video") {
                 statusBuffer = await this.extraireImageVideo(statusBuffer);
-            }
-
-            if (media.type === "video") {
-                // La frame extraite est une image JPEG.
             }
 
             const statusMime = media.type === "video"
@@ -610,8 +608,6 @@ Règles :
         return files[index];
     }
 
-
- 
     // =====================================
     // REPLY TO STATUS WITH ONE STICKER
     // =====================================
@@ -639,19 +635,27 @@ Règles :
 
         const uniqueId = `${participant}:${statusId}`;
 
+        // Pa trete menm Status la de fwa.
         if (this.processedStatuses.has(uniqueId)) {
             return false;
         }
 
         const now = Date.now();
+
         const lastReply =
             this.lastReplies.get(participant) || 0;
 
+        // Pa voye yon lòt repons bay menm moun nan
+        // anvan 24 èdtan fin pase.
         if (now - lastReply < this.cooldown) {
+            console.log(
+                `[STATUS REPLY] Limit 24h atteint : ${participant}`
+            );
+
             return false;
         }
 
-        // Bloque immédiatement les doublons.
+        // Bloke imedyatman doublon Status la.
         this.processedStatuses.add(uniqueId);
 
         try {
@@ -695,7 +699,7 @@ Règles :
                 throw new Error("Le sticker sélectionné est vide.");
             }
 
-            // Un seul sticker, avec le Status original en aperçu.
+            // Yon sèl sticker ak Status orijinal la an aperçu.
             await this.socket.sendMessage(
                 participant,
                 {
@@ -707,6 +711,7 @@ Règles :
                 }
             );
 
+            // Anrejistre lè repons lan reyisi.
             this.lastReplies.set(participant, Date.now());
 
             console.log(
@@ -726,6 +731,7 @@ Règles :
             return false;
 
         } finally {
+            // Limite memwa pou evite Set la grandi san rete.
             if (this.processedStatuses.size > 1000) {
                 const first =
                     this.processedStatuses.values().next().value;
