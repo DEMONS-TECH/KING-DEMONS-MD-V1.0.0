@@ -580,108 +580,127 @@ class ProtectionService {
         return false;
     }
 
-    async handleDeletedMessage(event) {
-        if (!this.socket || !event?.update?.message) {
-            return false;
-        }
+ async handleDeletedMessage(event) {
+    if (!this.socket || !event?.key || !event?.update) {
+        return false;
+    }
 
-        const protocol = event.update.message.protocolMessage;
+    const update = event.update;
 
-        if (!protocol) return false;
+    const protocol =
+        update.message?.protocolMessage;
 
-        // Baileys ProtocolMessage.REVOKE = 0.
-        if (protocol.type !== 0 && protocol.type !== 'REVOKE') {
-            return false;
-        }
+    const stubType = update.messageStubType;
 
-        const targetKey = protocol.key;
+    const isRevoke =
+        String(stubType).toUpperCase() === 'REVOKE' ||
+        Number(stubType) === 1;
 
-        if (!targetKey?.id || !targetKey?.remoteJid) {
-            return false;
-        }
+    const targetKey =
+        protocol?.key ||
+        (isRevoke ? event.key : null);
 
-        const jid = targetKey.remoteJid;
+    if (!targetKey?.id || !targetKey?.remoteJid) {
+        return false;
+    }
 
-        if (jid === 'status@broadcast') return false;
+    if (!protocol && !isRevoke) {
+        return false;
+    }
 
-        const settings = this.getAntiDeleteSettings();
+    if (
+        protocol &&
+        protocol.type !== 0 &&
+        protocol.type !== 'REVOKE'
+    ) {
+        return false;
+    }
 
-        if (settings.enabled !== true) return false;
+    const jid = targetKey.remoteJid;
 
-        const isGroup = jid.endsWith('@g.us');
-        const mode = settings.mode || 'all';
+    if (jid === 'status@broadcast') return false;
 
-        if (mode === 'group' && !isGroup) return false;
-        if (mode === 'private' && isGroup) return false;
+    const settings = this.getAntiDeleteSettings();
 
-        const cacheKey = this.getDeleteCacheKey(
-            jid,
-            targetKey.id
+    if (settings.enabled !== true) return false;
+
+    const isGroup = jid.endsWith('@g.us');
+    const mode = settings.mode || 'all';
+
+    if (mode === 'group' && !isGroup) return false;
+    if (mode === 'private' && isGroup) return false;
+
+    const cacheKey = this.getDeleteCacheKey(
+        jid,
+        targetKey.id
+    );
+
+    if (this.processedRevokes.has(cacheKey)) {
+        return false;
+    }
+
+    const cached = this.deletedMessageCache.get(cacheKey);
+
+    if (!cached) {
+        console.log(
+            '[ANTI DELETE] Original message not found:',
+            cacheKey
+        );
+        return false;
+    }
+
+    if (Date.now() - cached.time > this.messageCacheTTL) {
+        this.deletedMessageCache.delete(cacheKey);
+        return false;
+    }
+
+    const originalMessage = cached.message;
+
+    if (originalMessage.key.fromMe) return false;
+
+    const sender =
+        originalMessage.key.participant ||
+        originalMessage.key.remoteJid;
+
+    let destination = jid;
+
+    if (settings.action === 'same-dm') {
+        destination = sender;
+    }
+
+    this.processedRevokes.add(cacheKey);
+
+    try {
+        const restored = await this.restoreDeletedMessage(
+            originalMessage,
+            destination
         );
 
-        if (this.processedRevokes.has(cacheKey)) {
-            return false;
-        }
-
-        const cached = this.deletedMessageCache.get(cacheKey);
-
-        if (!cached) {
-            console.log('[ANTI DELETE] Original message not found.');
-            return false;
-        }
-
-        if (Date.now() - cached.time > this.messageCacheTTL) {
+        if (restored) {
             this.deletedMessageCache.delete(cacheKey);
-            return false;
-        }
 
-        const originalMessage = cached.message;
-
-        if (originalMessage.key.fromMe) return false;
-
-        const sender =
-            originalMessage.key.participant ||
-            originalMessage.key.remoteJid;
-
-        let destination = jid;
-
-        if (settings.action === 'same-dm') {
-            destination = sender;
-        }
-
-        // Marquer immédiatement pour éviter les doubles restaurations.
-        this.processedRevokes.add(cacheKey);
-
-        try {
-            const restored = await this.restoreDeletedMessage(
-                originalMessage,
-                destination
+            console.log(
+                '[ANTI DELETE] Message restored:',
+                cacheKey
             );
 
-            if (restored) {
-                this.deletedMessageCache.delete(cacheKey);
-
-                console.log(
-                    `[ANTI DELETE] Message restored: ${cacheKey}`
-                );
-
-                return true;
-            }
-
-            this.processedRevokes.delete(cacheKey);
-            return false;
-
-        } catch (error) {
-            this.processedRevokes.delete(cacheKey);
-
-            console.error(
-                '[ANTI DELETE ERROR]',
-                error.message
-            );
-
-            return false;
+            return true;
         }
+
+        this.processedRevokes.delete(cacheKey);
+        return false;
+
+    } catch (error) {
+        this.processedRevokes.delete(cacheKey);
+
+        console.error(
+            '[ANTI DELETE ERROR]',
+            error.message
+        );
+
+        return false;
     }
+}
 
     // ==========================================
     // ANTI LINK
