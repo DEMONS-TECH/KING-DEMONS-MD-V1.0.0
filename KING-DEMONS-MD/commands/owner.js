@@ -1,63 +1,87 @@
+
 /**
  * COMMAND: OWNER
- * FUNCTION:
- * Montre enfòmasyon pwopriyetè KING DEMONS MD
- * epi bay yon lyen pou kontakte li sou WhatsApp.
+ * KING DEMONS MD V1.0.0
+ * DEMONS-TECH
  */
 
-const config = require('../src/config');
+"use strict";
+
+const config = require("../src/config");
 
 module.exports = {
-  name: 'owner',
-  aliases: ['creator', 'dev', 'developer'],
-  description: 'Montre enfòmasyon sou pwopriyetè bot la.',
-  category: 'general',
+    name: "owner",
+    aliases: ["creator", "dev", "developer"],
+    description: "Montre enfòmasyon sou pwopriyetè bot la.",
+    category: "general",
 
-  execute: async (context) => {
-    const { sock, jid, message } = context;
+    execute: async (context) => {
+        const { sock, jid, message } = context;
 
-    try {
-      const ownerName = config.OWNER_NAME || 'DEMONS-TECH';
+        try {
+            const ownerName = config.OWNER_NAME || "KING DEMONS";
 
-      // Retire espas, +, ak lòt karaktè ki pa chif yo.
-      const ownerNumber = String(
-        config.OWNER_NUMBER || ''
-      ).replace(/\D/g, '');
+            // Jwenn tout nimewo OWNER yo.
+            const ownerNumbers = [
+                ...(Array.isArray(config.OWNER_NUMBERS)
+                    ? config.OWNER_NUMBERS
+                    : []),
+                config.OWNER_NUMBER || ""
+            ];
 
-      let ownerText =
-        `👑 *KING DEMONS MD — OWNER*\n` +
-        `━━━━━━━━━━━━━━━━━━\n\n` +
-        `👨‍💻 *Developer:* ${ownerName}\n` +
-        `🤖 *Bot:* ${config.BOT_NAME || 'KING DEMONS MD'}\n` +
-        `🏷️ *Version:* ${config.BOT_VERSION || '1.0.0'}\n`;
+            // Netwaye epi retire nimewo ki repete yo.
+            const uniqueNumbers = [
+                ...new Set(
+                    ownerNumbers
+                        .flatMap(number => String(number).split(/[;,\n]/))
+                        .map(number => number.replace(/\D/g, ""))
+                        .filter(Boolean)
+                )
+            ];
 
-      if (ownerNumber) {
-        ownerText +=
-          `📱 *WhatsApp:* +${ownerNumber}\n\n` +
-          `🔗 *Contact:* https://wa.me/${ownerNumber}\n`;
-      } else {
-        ownerText +=
-          `📱 *WhatsApp:* Nimewo pa konfigire.\n`;
-      }
+            let ownerText =
+                `👑 *KING DEMONS MD — OWNER*\n` +
+                `━━━━━━━━━━━━━━━━━━\n` +
+                `👨‍💻 *Developer:* ${ownerName}\n` +
+                `🤖 *Bot:* ${config.BOT_NAME || "KING DEMONS MD"}\n` +
+                `🏷️ *Version:* ${config.BOT_VERSION || "1.0.0"}\n`;
 
-      ownerText +=
-        `\n━━━━━━━━━━━━━━━━━━\n` +
-        `© DEMONS-TECH`;
+            if (uniqueNumbers.length > 0) {
+                ownerText +=
+                    `📱 *WhatsApp:* ${uniqueNumbers
+                        .map(number => `+${number}`)
+                        .join(" / ")}\n`;
 
-      await sock.sendMessage(
-        jid,
-        { text: ownerText },
-        { quoted: message }
-      );
+                ownerText += uniqueNumbers
+                    .map((number, index) =>
+                        `${index + 1}️⃣ 🔗 *Contact:* https://wa.me/${number}`
+                    )
+                    .join("\n") + "\n";
+            } else {
+                ownerText +=
+                    `📱 *WhatsApp:* No OWNER number configured.\n`;
+            }
 
-    } catch (error) {
-      console.error('[OWNER ERROR]:', error);
+            ownerText +=
+                `━━━━━━━━━━━━━━━━━━\n` +
+                `© DEMONS-TECH`;
 
-      await sock.sendMessage(
-        jid,
-        { text: '❌ Pa kapab jwenn enfòmasyon pwopriyetè a.' },
-        { quoted: message }
-      );
+            await sock.sendMessage(
+                jid,
+                { text: ownerText },
+                { quoted: message }
+            );
+
+        } catch (error) {
+            console.error("[OWNER ERROR]:", error);
+
+            await sock.sendMessage(
+                jid,
+                {
+                    text: "❌ Unable to retrieve OWNER information."
+                },
+                { quoted: message }
+            );
+        }
     }
-  }
 };
