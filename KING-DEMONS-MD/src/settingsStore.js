@@ -94,9 +94,17 @@ function getSettingsFile(sessionId = 'default') {
 
 function mergeSettings(saved = {}) {
     const source = isObject(saved) ? saved : {};
+
     const sourceAutomation = isObject(source.automation)
         ? source.automation
         : {};
+
+    // Fake Typing ak Fake Recording pa ka ON ansanm.
+    const fakeTyping = sourceAutomation.fakeTyping === true;
+
+    const fakeRecording = fakeTyping
+        ? false
+        : sourceAutomation.fakeRecording === true;
 
     return {
         ...DEFAULT_SETTINGS,
@@ -112,6 +120,9 @@ function mergeSettings(saved = {}) {
         automation: {
             ...DEFAULT_SETTINGS.automation,
             ...sourceAutomation,
+
+            fakeTyping,
+            fakeRecording,
 
             antiDelete: {
                 ...DEFAULT_SETTINGS.automation.antiDelete,
