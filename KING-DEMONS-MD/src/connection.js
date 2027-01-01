@@ -1015,11 +1015,18 @@ function getAllSessions() {
 // MODULE EXPORTS
 // ==========================================
 
+
 module.exports = {
     startConnection,
     restoreSessions,
     getSocket,
     getPairingCode,
     getAllSessions,
-    logoutConnection
+
+    // Permanent WhatsApp logout
+    logoutConnection,
+
+    // Pause and resume bot activity
+    pauseBotActivity,
+    resumeBotActivity
 };
