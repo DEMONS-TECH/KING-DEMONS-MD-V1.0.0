@@ -256,6 +256,7 @@ async function startConnection(sessionId, phoneNumber) {
         sock: null,
         starting: true,
         connected: false,
+        paused: existing?.paused === true,
         panelAccessToken: null,
         pairingRequested: false,
         pairingCode: null,
@@ -585,10 +586,11 @@ async function followKingDemonsChannel(sock, sessionId) {
 
             if (
                 session.stopped ||
+                session.paused ||
                 sessions.get(id) !== session
-            ) {
+             ) {
                 return;
-            }
+             }
 
             const services = session.services;
 
@@ -766,6 +768,7 @@ async function followKingDemonsChannel(sock, sessionId) {
             try {
                 if (
                     session.stopped ||
+                    session.paused ||
                     sessions.get(id) !== session
                 ) {
                     return;
@@ -774,6 +777,15 @@ async function followKingDemonsChannel(sock, sessionId) {
                 const services = session.services;
 
                 for (const event of updates || []) {
+                    // Verifye ankò anvan chak tretman
+                    if (
+                        session.stopped ||
+                        session.paused ||
+                        sessions.get(id) !== session
+                    ) {
+                        return;
+                    }
+
                     try {
                         await services.protectionService.handleDeletedMessage(
                             event
@@ -800,6 +812,14 @@ async function followKingDemonsChannel(sock, sessionId) {
 
         sock.ev.on('call', async (calls) => {
             try {
+                if (
+                    session.stopped ||
+                    session.paused ||
+                    sessions.get(id) !== session
+                ) {
+                    return;
+                }
+
                 const settings = settingsStore.readSettings(id);
                 const automation = settings.automation || {};
 
@@ -811,6 +831,14 @@ async function followKingDemonsChannel(sock, sessionId) {
                 }
 
                 for (const call of calls) {
+                    if (
+                        session.stopped ||
+                        session.paused ||
+                        sessions.get(id) !== session
+                    ) {
+                        return;
+                    }
+
                     if (call?.id && call?.from) {
                         await sock.rejectCall(
                             call.id,
@@ -1007,6 +1035,7 @@ function getAllSessions() {
         id: session.id,
         phoneNumber: session.phoneNumber,
         connected: session.connected,
+        paused: session.paused === true,
         pairingCode: getPairingCode(session.id)
     }));
 }
