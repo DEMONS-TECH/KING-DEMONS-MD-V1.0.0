@@ -961,6 +961,44 @@ async function logoutConnection(sessionId) {
 }
 
 // ==========================================
+// PAUSE / RESUME BOT ACTIVITY
+// KEEP THE WHATSAPP SESSION
+// ==========================================
+
+function pauseBotActivity(sessionId) {
+    const id = normalizeNumber(sessionId);
+    const session = sessions.get(id);
+
+    if (!session || !session.sock || !session.connected) {
+        throw new Error('Sesyon WhatsApp la pa konekte.');
+    }
+
+    session.paused = true;
+    stopAlwaysOnline(session);
+
+    console.log(`[${id}] BOT ACTIVITY PAUSED`);
+
+    return true;
+}
+
+function resumeBotActivity(sessionId) {
+    const id = normalizeNumber(sessionId);
+    const session = sessions.get(id);
+
+    if (!session || !session.sock || !session.connected) {
+        throw new Error('Sesyon WhatsApp la pa konekte. Sesyon an bezwen retabli.');
+    }
+
+    session.paused = false;
+    startAlwaysOnline(session.sock, session);
+
+    console.log(`[${id}] BOT ACTIVITY RESUMED`);
+
+    return true;
+}
+
+
+// ==========================================
 // GET ALL SESSIONS
 // ==========================================
 
