@@ -885,6 +885,74 @@ app.post("/api/bot/resume", requirePanelAccess, (req, res) => {
     }
 });
 
+// =========================================
+// REAL SYSTEM MONITORING
+// =========================================
+
+app.get("/api/system/status", (req, res) => {
+    try {
+        const sessions = connectionManager.getAllSessions();
+
+        const runtimeOK =
+            process.uptime() > 0;
+
+        const coreEngineOK =
+            typeof connectionManager.startConnection === "function" &&
+            typeof connectionManager.getSocket === "function" &&
+            typeof connectionManager.getAllSessions === "function";
+
+        const featureEngineOK =
+            typeof settingsStore.readSettings === "function" &&
+            typeof panelSettingsService.getSettings === "function" &&
+            typeof panelSettingsService.saveSettings === "function";
+
+        const integrityOK =
+            fs.existsSync(PUBLIC_DIR) &&
+            fs.existsSync(ASSETS_DIR) &&
+            fs.existsSync(DATA_DIR);
+
+        const connectedSessions = sessions.filter(
+            item => item.connected === true
+        ).length;
+
+        const checks = [
+            runtimeOK,
+            coreEngineOK,
+            featureEngineOK,
+            integrityOK
+        ];
+
+        const passed = checks.filter(Boolean).length;
+
+        // Sa se pousantaj verifikasyon aktyèl, pa estatistik istorik uptime.
+        const availability = Math.round(
+            (passed / checks.length) * 100
+        );
+
+        return res.json({
+            success: true,
+            availability,
+            runtime: runtimeOK,
+            integrity: integrityOK,
+            coreEngine: coreEngineOK,
+            featureEngine: featureEngineOK,
+            connectedSessions,
+            checkedAt: new Date().toISOString()
+        });
+
+    } catch (error) {
+        console.error(
+            "[SYSTEM MONITORING ERROR]",
+            error.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to read system status."
+        });
+    }
+});
+
 // GET SETTINGS
 app.get("/api/settings", requirePanelAccess, (req, res) => {
     try {
