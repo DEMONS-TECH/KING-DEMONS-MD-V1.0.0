@@ -560,6 +560,7 @@ async function saveSettings() {
     }
 }
 
+
 /* INITIALIZE SETTINGS PANEL */
 
 let settingsInitialized = false;
@@ -567,14 +568,14 @@ let settingsInitialized = false;
 function initializeSettings() {
     if (settingsInitialized) return;
 
-    settingsInitialized = true;
-
     if (!el.saveButton) {
         console.error(
             "[KING DEMONS] Save Settings button not found."
         );
         return;
     }
+
+    settingsInitialized = true;
 
     // SAVE BUTTON
     el.saveButton.addEventListener(
@@ -589,6 +590,22 @@ function initializeSettings() {
                 window.history.back();
             } else {
                 window.location.href = "/";
+            }
+        });
+    }
+
+    // FAKE TYPING / FAKE RECORDING
+    if (el.fakeTyping && el.fakeRecording) {
+
+        el.fakeTyping.addEventListener("change", () => {
+            if (el.fakeTyping.checked) {
+                el.fakeRecording.checked = false;
+            }
+        });
+
+        el.fakeRecording.addEventListener("change", () => {
+            if (el.fakeRecording.checked) {
+                el.fakeTyping.checked = false;
             }
         });
     }
