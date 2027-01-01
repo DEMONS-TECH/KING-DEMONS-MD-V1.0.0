@@ -100,7 +100,7 @@ function saveSettings(body = {}, sessionId = 'default') {
         const currentAutomation = current.automation || {};
         const currentReaction = current.autoReaction || {};
 
-        // Retire l'ancien cooldown des paramètres enregistrés.
+        // REMOVE OLD COOLDOWN
         const {
             cooldown: ignoredCooldown,
             ...reactionWithoutCooldown
@@ -114,10 +114,26 @@ function saveSettings(body = {}, sessionId = 'default') {
             ? automationInput.antiBot
             : {};
 
+        // FAKE TYPING / FAKE RECORDING
+        // ONLY ONE CAN BE ENABLED AT A TIME.
+
+        const fakeTyping = getBoolean(
+            automationInput.fakeTyping,
+            currentAutomation.fakeTyping
+        );
+
+        const fakeRecording = fakeTyping
+            ? false
+            : getBoolean(
+                automationInput.fakeRecording,
+                currentAutomation.fakeRecording
+            );
+
         const cleanSettings = {
             ...current,
 
             // GENERAL CONFIGURATION
+
             botName: getString(
                 body.botName,
                 current.botName,
@@ -155,10 +171,12 @@ function saveSettings(body = {}, sessionId = 'default') {
             ),
 
             // OWNER DATA
+
             ownerName: current.ownerName,
             ownerNumber: current.ownerNumber,
 
             // BOT FOOTER
+
             botFooter: getString(
                 body.botFooter,
                 current.botFooter,
@@ -166,6 +184,7 @@ function saveSettings(body = {}, sessionId = 'default') {
             ),
 
             // AUTOMATIC REACTIONS
+
             autoReaction: {
                 ...reactionWithoutCooldown,
 
@@ -182,13 +201,11 @@ function saveSettings(body = {}, sessionId = 'default') {
                         : currentReaction.mode || 'ai'
                 ),
 
-                // STATUS REACTION EMOJIS
                 statusEmojis: cleanEmojiList(
                     reactionInput.statusEmojis,
                     currentReaction.statusEmojis || []
                 ),
 
-                // AUTOMATIC MESSAGE REACTION EMOJIS
                 autoEmojis: cleanEmojiList(
                     reactionInput.autoEmojis,
                     currentReaction.autoEmojis || []
@@ -196,6 +213,7 @@ function saveSettings(body = {}, sessionId = 'default') {
             },
 
             // SYSTEM AUTOMATION
+
             automation: {
                 ...currentAutomation,
 
@@ -204,15 +222,11 @@ function saveSettings(body = {}, sessionId = 'default') {
                     currentAutomation.alwaysOnline
                 ),
 
-                fakeTyping: getBoolean(
-                    automationInput.fakeTyping,
-                    currentAutomation.fakeTyping
-                ),
+                // EXCLUSIVE FAKE TYPING
+                fakeTyping,
 
-                fakeRecording: getBoolean(
-                    automationInput.fakeRecording,
-                    currentAutomation.fakeRecording
-                ),
+                // EXCLUSIVE FAKE RECORDING
+                fakeRecording,
 
                 statusSeen: getBoolean(
                     automationInput.statusSeen,
@@ -271,6 +285,7 @@ function saveSettings(body = {}, sessionId = 'default') {
                 ),
 
                 // ANTI DELETE
+
                 antiDelete: {
                     ...(currentAutomation.antiDelete || {}),
 
@@ -293,6 +308,7 @@ function saveSettings(body = {}, sessionId = 'default') {
                 },
 
                 // ANTI BOT
+
                 antiBot: {
                     ...(currentAutomation.antiBot || {}),
 
@@ -309,6 +325,7 @@ function saveSettings(body = {}, sessionId = 'default') {
                 },
 
                 // GROUP MANAGEMENT
+
                 groupAdmin: getString(
                     automationInput.groupAdmin,
                     currentAutomation.groupAdmin || '',
@@ -328,6 +345,7 @@ function saveSettings(body = {}, sessionId = 'default') {
                 ),
 
                 // GROUP BIOGRAPHY
+
                 groupBio: getString(
                     automationInput.groupBio,
                     currentAutomation.groupBio || '',
@@ -335,6 +353,8 @@ function saveSettings(body = {}, sessionId = 'default') {
                 )
             }
         };
+
+        // VALIDATE SETTINGS
 
         const validationError = validateSettings(cleanSettings);
 
@@ -345,6 +365,8 @@ function saveSettings(body = {}, sessionId = 'default') {
                 message: validationError
             };
         }
+
+        // SAVE SETTINGS
 
         const savedSettings = settingsStore.writeSettings(
             cleanSettings,
