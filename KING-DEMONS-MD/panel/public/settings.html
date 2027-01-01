@@ -266,9 +266,16 @@
     border-radius: 8px;
     background: #171717;
     color: #888;
-    opacity: .65;
+    opacity: .55;
     font-size: 12px;
     font-weight: 800;
+    cursor: pointer;
+    transition: all .25s ease;
+}
+
+.connection-state:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
 }
 
 .connection-state.active.connected {
@@ -276,6 +283,7 @@
     border-color: #00c875;
     color: #fff;
     opacity: 1;
+    box-shadow: 0 0 8px #00c875, 0 0 18px rgba(0,200,117,.65);
 }
 
 .connection-state.active.disconnected {
@@ -283,43 +291,22 @@
     border-color: #e50914;
     color: #fff;
     opacity: 1;
+    box-shadow: 0 0 8px #e50914, 0 0 18px rgba(229,9,20,.65);
+}
+
+.connection-state:disabled {
+    opacity: .5;
+    cursor: wait;
 }
 
 .connection-logout {
+    border: 1px solid #b77900;
     background: #171717;
-    border-color: #444;
-    color: #888;
-    opacity: .65;
-}
-
-.connection-logout.active {
-    background: #b77900;
-    border-color: #ffb000;
     color: #fff;
-    opacity: 1;
-}
-
-.connection-logout:disabled {
-    cursor: not-allowed;
-}
-
-.user-session-info {
-    margin-top: 14px;
-    padding: 12px;
-    border: 1px solid rgba(255,255,255,.12);
-    border-radius: 9px;
-    background: rgba(0,0,0,.2);
-}
-
-.user-session-info p {
-    margin: 6px 0;
-    overflow-wrap: anywhere;
-}
-
-.user-session-info strong,
-.field-label-uppercase {
-    text-transform: uppercase;
-    letter-spacing: .04em;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-weight: 800;
+    cursor: pointer;
 }
 
 /* SWITCH ROW - TEXT LEFT, SWITCH RIGHT */
@@ -640,29 +627,73 @@
 
             </header>
 
+<!-- LIVE WHATSAPP CONNECTION STATUS -->
+<section class="settings-container">
 
-            <!-- LIVE WHATSAPP CONNECTION STATUS -->
-            <section class="settings-container">
+    <div class="settings-card">
 
-                <div class="settings-card">
+        <h3>📱 WHATSAPP BOT ACTIVITY</h3>
 
-                    <div class="connection-actions" aria-label="WhatsApp connection status">
-                        <span id="connectedState" class="connection-state">🟢 CONNECTED</span>
-                        <span id="disconnectedState" class="connection-state">🔴 DISCONNECTED</span>
-                        <button type="button" class="connection-logout" id="backToPrevious">🟠 BACK</button>
-                    </div>
+        <div
+            class="connection-actions"
+            aria-label="Bot activity controls"
+        >
 
-                    <p id="connectionStatus" aria-live="polite">Checking WhatsApp connection...</p>
-                    <p id="connectedNumber">📱</p>
-                    <div class="user-session-info">
-                        <p><strong>USER NAME:</strong> <span id="userName">Loading...</span></p>
-                        <p><strong>USER NUMBER:</strong> <span id="userNumber">Loading...</span></p>
-                    </div>
+            <button
+                type="button"
+                id="connectedState"
+                class="connection-state"
+            >
+                🟢 CONNECTED
+            </button>
 
-                </div>
+            <button
+                type="button"
+                id="disconnectedState"
+                class="connection-state active disconnected"
+            >
+                🔴 DISCONNECTED
+            </button>
 
-            </section>
+            <button
+                type="button"
+                class="connection-logout"
+                id="backButton"
+            >
+                🟠 BACK
+            </button>
 
+        </div>
+
+        <p id="connectionStatus" aria-live="polite">
+            Checking WhatsApp connection...
+        </p>
+
+        <p id="connectedNumber">📱</p>
+
+        <div class="user-session-info">
+
+            <p>
+                <strong>USER NAME:</strong>
+                <span id="userName">Loading...</span>
+            </p>
+
+            <p>
+                <strong>USER NUMBER:</strong>
+                <span id="userNumber">Loading...</span>
+            </p>
+
+        </div>
+
+        <p class="access-intro">
+            DISCONNECTED pauses bot activity without deleting
+            the WhatsApp session. CONNECTED resumes activity
+            using the existing session.
+        </p>
+
+    </div>
+
+</section>
 
             <!-- GENERAL SETTINGS -->
             <section class="settings-container">
