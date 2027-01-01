@@ -801,6 +801,64 @@ app.get("/api/bot-status", requirePanelAccess, (req, res) => {
     }
 });
 
+// =========================================
+// PAUSE BOT ACTIVITY
+// KEEP WHATSAPP SESSION CONNECTED
+// =========================================
+
+app.post("/api/bot/pause", requirePanelAccess, (req, res) => {
+    try {
+        const sessionId = req.session?.isAdmin === true
+            ? "default"
+            : req.session.panelConnectionId;
+
+        connectionManager.pauseBotActivity(sessionId);
+
+        return res.json({
+            success: true,
+            paused: true,
+            message: "Bot activity paused successfully."
+        });
+
+    } catch (error) {
+        console.error("[PANEL] Pause bot error:", error.message);
+
+        return res.status(400).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+// =========================================
+// RESUME BOT ACTIVITY
+// REUSE EXISTING WHATSAPP SESSION
+// =========================================
+
+app.post("/api/bot/resume", requirePanelAccess, (req, res) => {
+    try {
+        const sessionId = req.session?.isAdmin === true
+            ? "default"
+            : req.session.panelConnectionId;
+
+        connectionManager.resumeBotActivity(sessionId);
+
+        return res.json({
+            success: true,
+            paused: false,
+            message: "Bot activity resumed successfully."
+        });
+
+    } catch (error) {
+        console.error("[PANEL] Resume bot error:", error.message);
+
+        return res.status(400).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
 // GET SETTINGS
 app.get("/api/settings", requirePanelAccess, (req, res) => {
     try {
