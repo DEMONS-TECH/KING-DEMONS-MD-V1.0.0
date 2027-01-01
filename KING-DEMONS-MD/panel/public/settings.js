@@ -148,7 +148,10 @@ function getSettingsData() {
         automation: {
             alwaysOnline: getChecked("alwaysOnline"),
             fakeTyping: getChecked("fakeTyping"),
-            fakeRecording: getChecked("fakeRecording"),
+
+fakeRecording:
+    !getChecked("fakeTyping") &&
+    getChecked("fakeRecording"),
 
             statusSeen: getChecked("statusSeen"),
             statusReact: getChecked("statusReact"),
