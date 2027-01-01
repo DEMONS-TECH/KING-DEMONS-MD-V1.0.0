@@ -67,6 +67,117 @@ el.disconnectedState = document.getElementById("disconnectedState");
 el.backButton = document.getElementById("backButton");
 el.panelLogoutButton = document.getElementById("panelLogoutButton");
 
+/* PUBLIC SYSTEM MONITORING */
+
+async function loadPublicSystemStatus() {
+    const availabilityEl = document.getElementById("systemAvailability");
+    if (!availabilityEl) return;
+
+    const fill = document.getElementById("systemAvailabilityFill");
+    const bar = document.getElementById("systemAvailabilityBar");
+    const caption = document.getElementById("systemMonitorCaption");
+
+    const setStatus = (id, ok) => {
+        const node = document.getElementById(id);
+        if (!node) return;
+        node.textContent = ok ? "Operational" : "Unavailable";
+        node.classList.toggle("failed", !ok);
+    };
+
+    try {
+        const response = await fetch("/api/system/status", {
+            method: "GET",
+            cache: "no-store",
+            credentials: "same-origin"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+            throw new Error("System status unavailable");
+        }
+
+        const percentage = Math.max(
+            0,
+            Math.min(100, Number(result.availability) || 0)
+        );
+
+        availabilityEl.textContent =
+            percentage.toFixed(percentage % 1 ? 1 : 0) + "%";
+
+        if (fill) fill.style.width = percentage + "%";
+        if (bar) bar.setAttribute("aria-valuenow", String(percentage));
+
+        if (caption) {
+            caption.textContent =
+                "Automated system monitoring · Live check";
+        }
+
+        setStatus("runtimeStatus", result.runtime === true);
+        setStatus("integrityStatus", result.integrity === true);
+        setStatus("coreEngineStatus", result.coreEngine === true);
+        setStatus("featureEngineStatus", result.featureEngine === true);
+
+        const connected = Number(result.connectedSessions) > 0;
+
+        const connectedButton =
+            document.getElementById("accessConnected");
+
+        const disconnectedButton =
+            document.getElementById("accessDisconnected");
+
+        connectedButton?.classList.toggle("selected", connected);
+        connectedButton?.classList.toggle("connected", connected);
+
+        disconnectedButton?.classList.toggle("selected", !connected);
+        disconnectedButton?.classList.toggle("disconnected", !connected);
+
+        if (connectedButton) {
+            connectedButton.setAttribute(
+                "aria-pressed",
+                String(connected)
+            );
+        }
+
+        if (disconnectedButton) {
+            disconnectedButton.setAttribute(
+                "aria-pressed",
+                String(!connected)
+            );
+        }
+
+    } catch (error) {
+        console.error(
+            "[KING DEMONS] Public system monitoring error:",
+            error
+        );
+
+        availabilityEl.textContent = "N/A";
+
+        if (fill) fill.style.width = "0%";
+        if (bar) bar.setAttribute("aria-valuenow", "0");
+
+        if (caption) {
+            caption.textContent =
+                "System monitoring temporarily unavailable.";
+        }
+
+        [
+            "runtimeStatus",
+            "integrityStatus",
+            "coreEngineStatus",
+            "featureEngineStatus"
+        ].forEach(id => {
+            const node = document.getElementById(id);
+
+            if (node) {
+                node.textContent = "Unavailable";
+                node.classList.add("failed");
+            }
+        });
+    }
+}
+
 /* HELPERS */
 
 function getValue(id, fallback = "") {
@@ -110,6 +221,7 @@ function showSettingsMessage(message, success = false) {
     el.message.textContent = message;
     el.message.style.marginTop = "15px";
     el.message.style.fontSize = "13px";
+
     el.message.style.color = success
         ? "#00d084"
         : "#ff5252";
@@ -334,6 +446,274 @@ async function loadConnectionStatus() {
         }
 
         const connected = result.connected === true;
+        currentBotPaused = result.paused === true;
+
+        el.connectionStatus.textContent = !connected
+            ? "🔴 WHATSAPP DISCONNECTED"
+            : currentBotPaused
+                ? "⏸️ BOT PAUSED"
+                : "🟢 CONNECTED";
+
+        if (el.connectedNumber) {
+            el.connectedNumber.textContent = result.number
+                ? "📱 " + result.number
+                : "📱";
+        }
+
+        if (el.userName) {
+            el.userName.textContent =
+                result.userName || "NOT AVAILABLE";
+        }
+
+        if (el.userNumber) {
+            el.userNumber.textContent =
+                result.number || "NOT AVAILABLE";
+        }
+
+        updateBotActivityButtons(
+            connected && !currentBotPaused
+        );
+
+    } catch (error) {
+        console.error(
+            "[KING DEMONS] Connection status error:",
+            error
+        );
+
+        el.connectionStatus.textContent =
+            "⚠️ STATUS UNAVAILABLE";
+
+        el.connectedNumber &&
+            (el.connectedNumber.textContent = "📱");
+
+        el.userName &&
+            (el.userName.textContent = "NOT AVAILABLE");
+
+        el.userNumber &&
+            (el.userNumber.textContent = "NOT AVAILABLE");
+
+        el.connectedState?.classList.remove(
+            "active",
+            "connected"
+        );
+
+        el.disconnectedState?.classList.remove(
+            "active",
+            "disconnected"
+        );
+    }
+}
+
+/* UPDATE CONNECTED / DISCONNECTED BUTTONS */
+
+function updateBotActivityButtons(active) {
+    if (el.connectedState) {
+        el.connectedState.classList.toggle(
+            "active",
+            active
+        );
+
+        el.connectedState.classList.toggle(
+            "connected",
+            active
+        );
+    }
+
+    if (el.disconnectedState) {
+        el.disconnectedState.classList.toggle(
+            "active",
+            !active
+        );
+
+        el.disconnectedState.classList.toggle(
+            "disconnected",
+            !active
+        );
+    }
+}
+
+/* PAUSE / RESUME BOT ACTIVITY */
+
+let botActivityBusy = false;
+
+async function setBotActivity(paused) {
+    if (botActivityBusy) return;
+
+    botActivityBusy = true;
+
+    const buttons = [
+        el.connectedState,
+        el.disconnectedState
+    ].filter(Boolean);
+
+    buttons.forEach(button => {
+        button.style.pointerEvents = "none";
+        button.style.opacity = "0.6";
+    });
+
+    try {
+        const response = await fetch(
+            paused
+                ? "/api/bot/pause"
+                : "/api/bot/resume",
+            {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+            throw new Error(
+                result.message ||
+                "Unable to update bot activity."
+            );
+        }
+
+        currentBotPaused = paused;
+
+        await loadConnectionStatus();
+
+        showSettingsMessage(
+            paused
+                ? "Bot activity paused."
+                : "Bot activity resumed.",
+            true
+        );
+
+    } catch (error) {
+        console.error(
+            "[KING DEMONS] Bot activity error:",
+            error
+        );
+
+        showSettingsMessage(error.message);
+
+    } finally {
+        botActivityBusy = false;
+
+        buttons.forEach(button => {
+            button.style.pointerEvents = "";
+            button.style.opacity = "";
+        });
+    }
+}
+
+/* SAVE SETTINGS */
+
+async function saveSettings() {
+    if (!el.saveButton) return;
+
+    el.saveButton.disabled = true;
+
+    const originalText = el.saveButton.textContent;
+
+    el.saveButton.textContent = "Saving...";
+
+    try {
+        const response = await fetch("/api/settings", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(getSettingsData())
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+            throw new Error(
+                result.message || "Unable to save settings."
+            );
+        }
+
+        showSettingsMessage(
+            "Settings saved successfully.",
+            true
+        );
+
+    } catch (error) {
+        console.error(
+            "[KING DEMONS] Save settings error:",
+            error
+        );
+
+        showSettingsMessage(
+            "Save failed: " + error.message
+        );
+
+    } finally {
+        el.saveButton.disabled = false;
+        el.saveButton.textContent = originalText;
+    }
+}
+
+/* PANEL LOGOUT */
+
+async function logoutPanel() {
+    if (!confirm("Are you sure you want to logout?")) {
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/access/logout", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({})
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+            throw new Error(
+                result.message || "Logout failed."
+            );
+        }
+
+        window.location.href = "/";
+
+    } catch (error) {
+        console.error(
+            "[KING DEMONS] Logout error:",
+            error
+        );
+
+        showSettingsMessage(error.message);
+    }
+}
+
+/* WHATSAPP CONNECTION STATUS */
+
+let currentBotPaused = false;
+
+async function loadConnectionStatus() {
+    if (!el.connectionStatus) return;
+
+    try {
+        const response = await fetch("/api/bot-status", {
+            method: "GET",
+            cache: "no-store",
+            credentials: "same-origin"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+            throw new Error(
+                result.message || "Connection status unavailable."
+            );
+        }
+
+        const connected = result.connected === true;
 
         currentBotPaused = result.paused === true;
 
@@ -495,266 +875,3 @@ async function setBotActivity(paused) {
         });
     }
 }
-
-/* SAVE SETTINGS */
-
-async function saveSettings() {
-    const settings = getSettingsData();
-
-    if (!settings.botName || !settings.prefix) {
-        showSettingsMessage(
-            "Bot name and prefix are required."
-        );
-        return;
-    }
-
-    if (!["ai", "custom"].includes(
-        settings.autoReaction.mode
-    )) {
-        showSettingsMessage(
-            "Invalid auto reaction mode."
-        );
-        return;
-    }
-
-    if (!["private", "group", "all"].includes(
-        settings.automation.antiDelete.mode
-    )) {
-        showSettingsMessage(
-            "Invalid Anti-Delete mode."
-        );
-        return;
-    }
-
-    if (!["same-chat", "same-dm"].includes(
-        settings.automation.antiDelete.action
-    )) {
-        showSettingsMessage(
-            "Invalid Anti-Delete action."
-        );
-        return;
-    }
-
-    if (!["delete", "delete-copy"].includes(
-        settings.automation.antiBot.action
-    )) {
-        showSettingsMessage(
-            "Invalid Anti-Bot action."
-        );
-        return;
-    }
-
-    if (el.saveButton) {
-        el.saveButton.disabled = true;
-        el.saveButton.textContent = "Saving...";
-    }
-
-    try {
-        const response = await fetch("/api/settings", {
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            credentials: "same-origin",
-
-            body: JSON.stringify(settings)
-        });
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-            throw new Error(
-                result.message ||
-                "Unable to save settings."
-            );
-        }
-
-        showSettingsMessage(
-            "Settings saved successfully!",
-            true
-        );
-
-    } catch (error) {
-        console.error(
-            "[KING DEMONS] Save settings error:",
-            error
-        );
-
-        showSettingsMessage(
-            error.message ||
-            "An error occurred while saving."
-        );
-
-    } finally {
-        if (el.saveButton) {
-            el.saveButton.disabled = false;
-            el.saveButton.textContent = "💾 Save Settings";
-        }
-    }
-}
-
-/* INITIALIZE SETTINGS PANEL */
-
-let settingsInitialized = false;
-let connectionRefreshTimer = null;
-
-function initializeSettings() {
-    if (settingsInitialized) return;
-
-    if (!el.saveButton) {
-        console.error(
-            "[KING DEMONS] Save Settings button not found."
-        );
-        return;
-    }
-
-    settingsInitialized = true;
-
-    /* SAVE BUTTON */
-
-    el.saveButton.addEventListener(
-        "click",
-        saveSettings
-    );
-
-    /* BACK BUTTON */
-
-    if (el.backButton) {
-        el.backButton.addEventListener("click", () => {
-            if (
-                document.referrer &&
-                new URL(document.referrer).origin === window.location.origin
-            ) {
-                window.history.back();
-            } else {
-                window.location.href = "/";
-            }
-        });
-    }
-
-    /* PANEL ACCESS LOGOUT — separate from bot pause/disconnect */
-
-    if (el.panelLogoutButton) {
-        el.panelLogoutButton.addEventListener("click", async () => {
-            if (el.panelLogoutButton.disabled) return;
-
-            const confirmed = window.confirm(
-                "Are you sure you want to log out of the panel access session?"
-            );
-
-            if (!confirmed) return;
-
-            el.panelLogoutButton.disabled = true;
-
-            const oldText = el.panelLogoutButton.textContent;
-            el.panelLogoutButton.textContent = "Logging out...";
-
-            try {
-                const response = await fetch("/api/access/logout", {
-                    method: "POST",
-                    credentials: "same-origin",
-                    cache: "no-store",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({})
-                });
-
-                const result = await response.json();
-
-                if (!response.ok || result.success !== true) {
-                    throw new Error(
-                        result.message || "Panel logout failed."
-                    );
-                }
-
-                window.KING_DEMONS_SETTINGS_AUTHORIZED = false;
-                document.body.classList.remove("access-granted");
-
-                window.location.reload();
-
-            } catch (error) {
-                console.error(
-                    "[KING DEMONS] Panel logout error:",
-                    error
-                );
-
-                showSettingsMessage(
-                    error.message || "Panel logout failed."
-                );
-
-                el.panelLogoutButton.disabled = false;
-                el.panelLogoutButton.textContent = oldText;
-            }
-        });
-    }
-
-    /* CONNECTED: RESUME BOT */
-
-    el.connectedState?.addEventListener("click", () => {
-        setBotActivity(false);
-    });
-
-    /* DISCONNECTED: PAUSE BOT */
-
-    el.disconnectedState?.addEventListener("click", () => {
-        setBotActivity(true);
-    });
-
-    /* FAKE TYPING / FAKE RECORDING */
-
-    if (el.fakeTyping && el.fakeRecording) {
-        el.fakeTyping.addEventListener("change", () => {
-            if (el.fakeTyping.checked) {
-                el.fakeRecording.checked = false;
-            }
-        });
-
-        el.fakeRecording.addEventListener("change", () => {
-            if (el.fakeRecording.checked) {
-                el.fakeTyping.checked = false;
-            }
-        });
-    }
-
-    /* LOAD DATA */
-
-    loadSettings();
-    loadConnectionStatus();
-
-    /* REFRESH STATUS */
-
-    if (connectionRefreshTimer) {
-        clearInterval(connectionRefreshTimer);
-    }
-
-    connectionRefreshTimer = setInterval(
-        loadConnectionStatus,
-        10000
-    );
-}
-
-window.initializeSettings = initializeSettings;
-
-/* DOM READY */
-
-if (document.readyState === "loading") {
-    document.addEventListener(
-        "DOMContentLoaded",
-        () => {
-            if (
-                document.body.classList.contains("access-granted")
-            ) {
-                initializeSettings();
-            }
-        }
-    );
-} else if (
-    document.body.classList.contains("access-granted")
-) {
-    initializeSettings();
-}
-
-/* By DEMONS-TECH */
