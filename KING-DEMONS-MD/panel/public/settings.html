@@ -214,6 +214,61 @@
             display: flex;
         }
 
+        /* PANEL ACCESS SESSION PROGRESS */
+        .panel-session-progress {
+            margin: 18px 0 20px;
+            padding: 14px;
+            border: 1px solid rgba(0,200,117,.28);
+            border-radius: 11px;
+            background: rgba(255,255,255,.035);
+        }
+        .panel-session-progress-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+            color: #ddd;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .05em;
+        }
+        .panel-session-percent {
+            color: #00d084;
+            font-size: 18px;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+        .panel-session-track {
+            width: 100%;
+            height: 9px;
+            overflow: hidden;
+            border-radius: 20px;
+            background: #292929;
+        }
+        .panel-session-fill {
+            display: block;
+            width: 0%;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg,#087a48,#00d084);
+            transition: width .65s ease;
+        }
+        .panel-session-caption {
+            margin: 9px 0 0;
+            color: #999;
+            font-size: 11px;
+        }
+        .panel-session-progress.compact {
+            margin: 14px 0 0;
+            padding: 10px 12px;
+        }
+        .panel-session-progress.compact .panel-session-progress-head {
+            margin-bottom: 7px;
+        }
+        .panel-session-progress.compact .panel-session-percent {
+            font-size: 14px;
+        }
         @media(max-width:480px) {
             .access-logo {
                 flex-basis: 60px;
@@ -492,6 +547,17 @@
 
                 <h1>PANEL SETTINGS</h1>
 
+                <div class="panel-session-progress" aria-live="polite">
+                    <div class="panel-session-progress-head">
+                        <span>🔐 PANEL ACCESS SESSION</span>
+                        <span class="panel-session-percent" id="accessSessionPercent">0%</span>
+                    </div>
+                    <div class="panel-session-track" role="progressbar" aria-label="Panel access session" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="accessSessionProgressbar">
+                        <span class="panel-session-fill" id="accessSessionProgressFill"></span>
+                    </div>
+                    <p class="panel-session-caption" id="accessSessionCaption">Waiting for access verification.</p>
+                </div>
+
                 <label for="accessLanguage">
                     🌐 CHANGE LANGUAGE
                 </label>
@@ -663,6 +729,14 @@
                 🟠 BACK
             </button>
 
+            <button
+                type="button"
+                class="connection-logout"
+                id="panelLogoutButton"
+            >
+                🔒 LOGOUT
+            </button>
+
         </div>
 
         <p id="connectionStatus" aria-live="polite">
@@ -690,6 +764,17 @@
             the WhatsApp session. CONNECTED resumes activity
             using the existing session.
         </p>
+
+        <div class="panel-session-progress compact" aria-live="polite">
+            <div class="panel-session-progress-head">
+                <span>🔐 PANEL ACCESS SESSION</span>
+                <span class="panel-session-percent" id="panelSessionPercent">0%</span>
+            </div>
+            <div class="panel-session-track" role="progressbar" aria-label="Panel access session" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="panelSessionProgressbar">
+                <span class="panel-session-fill" id="panelSessionProgressFill"></span>
+            </div>
+            <p class="panel-session-caption" id="panelSessionCaption">Checking panel access session...</p>
+        </div>
 
     </div>
 
@@ -1047,6 +1132,90 @@
         const disconnected =
             document.getElementById('accessDisconnected');
 
+        const progressDisplays = [
+            {
+                percent: document.getElementById('accessSessionPercent'),
+                fill: document.getElementById('accessSessionProgressFill'),
+                bar: document.getElementById('accessSessionProgressbar'),
+                caption: document.getElementById('accessSessionCaption')
+            },
+            {
+                percent: document.getElementById('panelSessionPercent'),
+                fill: document.getElementById('panelSessionProgressFill'),
+                bar: document.getElementById('panelSessionProgressbar'),
+                caption: document.getElementById('panelSessionCaption')
+            }
+        ];
+
+        let progressAnimationFrame = null;
+        let currentSessionProgress = 0;
+
+        function renderSessionProgress(value, caption) {
+            const progress = Math.max(0, Math.min(100, Number(value) || 0));
+            currentSessionProgress = progress;
+
+            progressDisplays.forEach(display => {
+                if (display.percent) display.percent.textContent = `${Math.round(progress)}%`;
+                if (display.fill) display.fill.style.width = `${progress}%`;
+                if (display.bar) display.bar.setAttribute('aria-valuenow', String(Math.round(progress)));
+                if (display.caption && caption) display.caption.textContent = caption;
+            });
+        }
+
+        function animateSessionProgress(target, caption) {
+            if (progressAnimationFrame) cancelAnimationFrame(progressAnimationFrame);
+            const start = currentSessionProgress;
+            const end = Math.max(0, Math.min(100, Number(target) || 0));
+            const startedAt = performance.now();
+            const duration = 850;
+
+            function step(now) {
+                const ratio = Math.min(1, (now - startedAt) / duration);
+                const eased = 1 - Math.pow(1 - ratio, 3);
+                renderSessionProgress(start + (end - start) * eased, caption);
+                if (ratio < 1) progressAnimationFrame = requestAnimationFrame(step);
+                else progressAnimationFrame = null;
+            }
+            progressAnimationFrame = requestAnimationFrame(step);
+        }
+
+        function grantPanelAccess(messageText) {
+            document.body.classList.add('access-granted');
+            window.KING_DEMONS_SETTINGS_AUTHORIZED = true;
+            updateStatus(true);
+            animateSessionProgress(100, 'Panel access session is active.');
+            if (messageText) {
+                message.style.color = '#00d084';
+                message.textContent = messageText;
+            }
+            if (typeof window.initializeSettings === 'function') {
+                window.initializeSettings();
+            }
+        }
+
+        async function restorePanelAccess() {
+            renderSessionProgress(0, 'Checking panel access session...');
+            try {
+                const response = await fetch('/api/access/session', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                const data = await response.json();
+                if (response.ok && data.success === true && data.authenticated === true) {
+                    grantPanelAccess('Panel access session restored.');
+                    return true;
+                }
+            } catch (error) {
+                console.error('[KING DEMONS] Session restore error:', error);
+            }
+            document.body.classList.remove('access-granted');
+            window.KING_DEMONS_SETTINGS_AUTHORIZED = false;
+            renderSessionProgress(0, 'Waiting for access verification.');
+            updateStatus(false);
+            return false;
+        }
+
         function updateStatus(isConnected) {
 
             connected.className =
@@ -1103,6 +1272,9 @@
         }
 
         updateLanguage();
+
+        // Restore the authenticated panel session after page reload.
+        restorePanelAccess();
 
         form.addEventListener('submit', async (event) => {
 
@@ -1172,22 +1344,9 @@
                     return;
                 }
 
-                updateStatus(true);
-
-                message.style.color = '#00d084';
-
-                message.textContent =
-                    data.message || 'Access verified.';
-
-                document.body.classList.add('access-granted');
-
-                window.KING_DEMONS_SETTINGS_AUTHORIZED = true;
-
-                if (
-                    typeof window.initializeSettings === 'function'
-                ) {
-                    window.initializeSettings();
-                }
+                grantPanelAccess(
+                    data.message || 'Access verified.'
+                );
 
             } catch (error) {
 
