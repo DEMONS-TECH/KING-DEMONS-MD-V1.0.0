@@ -1,4 +1,3 @@
-
 /* =========================================
    KING DEMONS MD V1.0.0
    SETTINGS MANAGER
@@ -66,6 +65,7 @@ el.userNumber = document.getElementById("userNumber");
 el.connectedState = document.getElementById("connectedState");
 el.disconnectedState = document.getElementById("disconnectedState");
 el.backButton = document.getElementById("backButton");
+el.panelLogoutButton = document.getElementById("panelLogoutButton");
 
 /* HELPERS */
 
@@ -634,6 +634,63 @@ function initializeSettings() {
         });
     }
 
+    /* PANEL ACCESS LOGOUT — separate from bot pause/disconnect */
+
+    if (el.panelLogoutButton) {
+        el.panelLogoutButton.addEventListener("click", async () => {
+            if (el.panelLogoutButton.disabled) return;
+
+            const confirmed = window.confirm(
+                "Are you sure you want to log out of the panel access session?"
+            );
+
+            if (!confirmed) return;
+
+            el.panelLogoutButton.disabled = true;
+
+            const oldText = el.panelLogoutButton.textContent;
+            el.panelLogoutButton.textContent = "Logging out...";
+
+            try {
+                const response = await fetch("/api/access/logout", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({})
+                });
+
+                const result = await response.json();
+
+                if (!response.ok || result.success !== true) {
+                    throw new Error(
+                        result.message || "Panel logout failed."
+                    );
+                }
+
+                window.KING_DEMONS_SETTINGS_AUTHORIZED = false;
+                document.body.classList.remove("access-granted");
+
+                window.location.reload();
+
+            } catch (error) {
+                console.error(
+                    "[KING DEMONS] Panel logout error:",
+                    error
+                );
+
+                showSettingsMessage(
+                    error.message || "Panel logout failed."
+                );
+
+                el.panelLogoutButton.disabled = false;
+                el.panelLogoutButton.textContent = oldText;
+            }
+        });
+    }
+
     /* CONNECTED: RESUME BOT */
 
     el.connectedState?.addEventListener("click", () => {
@@ -678,6 +735,8 @@ function initializeSettings() {
         10000
     );
 }
+
+window.initializeSettings = initializeSettings;
 
 /* DOM READY */
 
