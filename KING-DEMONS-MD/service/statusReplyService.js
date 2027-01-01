@@ -1,3 +1,5 @@
+
+
 "use strict";
 
 /**
@@ -5,10 +7,11 @@
  * STATUS REPLY SERVICE
  *
  * - Analyse WhatsApp Status text, image and video.
- * - Selects a relevant emoji using AI.
+ * - Selects a relevant sticker using AI.
  * - Replies privately to the Status owner.
- * - Quotes the original Status to display its preview.
- * - Limits replies to one per person every 24 hours.
+ * - Quotes the original Status.
+ * - Sends at most one sticker per unique Status.
+ * - Reads statusReply directly from session settings.
  */
 
 const OpenAI = require("openai");
@@ -26,6 +29,8 @@ const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
 
+const settingsStore = require("../src/settingsStore");
+
 const STICKER_DIR = path.join(
     __dirname,
     "../assets/status-stickers"
@@ -37,24 +42,20 @@ const STICKER_DIR = path.join(
 
 const LOGGER = pino({ level: "silent" });
 
-// Yon sèl repons pou chak moun chak 24 èdtan.
-const REPLY_INTERVAL = 24 * 60 * 60 * 1000;
-
 class StatusReplyService {
 
     constructor(options = {}) {
         this.socket = options.socket || null;
         this.aiService = options.aiService || null;
 
-        this.enabled = options.enabled !== false;
+        this.sessionId = options.sessionId || "default";
 
-        this.cooldown = Math.max(
-            1000,
-            Number(options.cooldown) || REPLY_INTERVAL
+        this.settings = settingsStore.createSessionStore(
+            this.sessionId
         );
 
+        // Yon ID inik pou chak Status.
         this.processedStatuses = new Set();
-        this.lastReplies = new Map();
 
         this.openai = null;
     }
@@ -71,9 +72,47 @@ class StatusReplyService {
         this.aiService = aiService;
     }
 
+    // =====================================
+    // PANEL SETTINGS
+    // =====================================
+
+    isEnabled() {
+        try {
+            const settings = this.settings.readSettings();
+
+            return settings?.automation?.statusReply === true;
+
+        } catch (error) {
+            console.error(
+                "[STATUS REPLY] Unable to read panel setting:",
+                error.message
+            );
+
+            return false;
+        }
+    }
+
     setEnabled(value) {
-        this.enabled = Boolean(value);
-        return this.enabled;
+        try {
+            const current = this.settings.readSettings();
+
+            this.settings.updateSettings({
+                automation: {
+                    ...current.automation,
+                    statusReply: Boolean(value)
+                }
+            });
+
+            return this.isEnabled();
+
+        } catch (error) {
+            console.error(
+                "[STATUS REPLY] Unable to update setting:",
+                error.message
+            );
+
+            return false;
+        }
     }
 
     // =====================================
@@ -382,7 +421,6 @@ Retourne uniquement un emoji.
         const texte = this.extraireTexte(message);
         const media = this.getMediaInfo(message);
 
-        // IMAGE OR STICKER
         if (
             media &&
             ["image", "sticker"].includes(media.type)
@@ -396,7 +434,6 @@ Retourne uniquement un emoji.
             );
         }
 
-        // VIDEO
         if (media?.type === "video") {
             const videoBuffer =
                 await this.telechargerMedia(message);
@@ -411,7 +448,6 @@ Retourne uniquement un emoji.
             );
         }
 
-        // TEXT STATUS
         if (texte) {
             return await this.choisirEmojiTexte(texte);
         }
@@ -582,6 +618,7 @@ Règles :
             model: "gpt-4o-mini",
             temperature: 0,
             max_tokens: 20,
+
             messages: [
                 {
                     role: "user",
@@ -613,7 +650,13 @@ Règles :
     // =====================================
 
     async replyToStatus(message) {
-        if (!this.enabled || !this.socket || !message?.key) {
+
+        // Panel OFF = pa gen okenn repons.
+        if (
+            !this.isEnabled() ||
+            !this.socket ||
+            !message?.key
+        ) {
             return false;
         }
 
@@ -633,29 +676,15 @@ Règles :
             return false;
         }
 
+        // Chak Status gen pwòp ID li.
         const uniqueId = `${participant}:${statusId}`;
 
-        // Pa trete menm Status la de fwa.
+        // Anpeche doublon, menm si evènman an vini plizyè fwa.
         if (this.processedStatuses.has(uniqueId)) {
             return false;
         }
 
-        const now = Date.now();
-
-        const lastReply =
-            this.lastReplies.get(participant) || 0;
-
-        // Pa voye yon lòt repons bay menm moun nan
-        // anvan 24 èdtan fin pase.
-        if (now - lastReply < this.cooldown) {
-            console.log(
-                `[STATUS REPLY] Limit 24h atteint : ${participant}`
-            );
-
-            return false;
-        }
-
-        // Bloke imedyatman doublon Status la.
+        // Bloke doublon anvan operasyon asynchrone yo.
         this.processedStatuses.add(uniqueId);
 
         try {
@@ -666,12 +695,14 @@ Règles :
             const files = this.getStickerFiles();
 
             if (!files.length) {
-                throw new Error("Le dossier status-stickers est vide.");
+                throw new Error(
+                    "Le dossier status-stickers est vide."
+                );
             }
 
             let stickerPath;
 
-            // AI : sélection du sticker correspondant.
+            // AI chwazi yon sèl sticker.
             try {
                 stickerPath = await this.choisirStickerAvecAI(
                     message,
@@ -691,6 +722,12 @@ Règles :
                 stickerPath = this.choisirStickerAleatoire(files);
             }
 
+            // Verifye si panel la toujou ON anvan voye.
+            if (!this.isEnabled()) {
+                this.processedStatuses.delete(uniqueId);
+                return false;
+            }
+
             const stickerBuffer = await fs.promises.readFile(
                 stickerPath
             );
@@ -699,7 +736,7 @@ Règles :
                 throw new Error("Le sticker sélectionné est vide.");
             }
 
-            // Yon sèl sticker ak Status orijinal la an aperçu.
+            // Yon sèl voye pou yon sèl Status.
             await this.socket.sendMessage(
                 participant,
                 {
@@ -711,16 +748,14 @@ Règles :
                 }
             );
 
-            // Anrejistre lè repons lan reyisi.
-            this.lastReplies.set(participant, Date.now());
-
             console.log(
-                `[STATUS REPLY] Sticker envoyé : ${path.basename(stickerPath)}`
+                `[STATUS REPLY] Un sticker envoyé : ${path.basename(stickerPath)}`
             );
 
             return true;
 
         } catch (error) {
+            // Si operasyon an echwe, pèmèt yon nouvo tantativ.
             this.processedStatuses.delete(uniqueId);
 
             console.error(
@@ -731,7 +766,7 @@ Règles :
             return false;
 
         } finally {
-            // Limite memwa pou evite Set la grandi san rete.
+            // Limite itilizasyon memwa.
             if (this.processedStatuses.size > 1000) {
                 const first =
                     this.processedStatuses.values().next().value;
@@ -747,10 +782,13 @@ Règles :
 
     getStatus() {
         return {
-            enabled: this.enabled,
-            cooldown: this.cooldown,
-            processedStatuses: this.processedStatuses.size,
+            enabled: this.isEnabled(),
+
+            processedStatuses:
+                this.processedStatuses.size,
+
             aiAvailable: Boolean(this.aiService),
+
             visionAvailable: Boolean(
                 process.env.OPENAI_API_KEY
             )
