@@ -1,4 +1,3 @@
-
 'use strict';
 
 const settingsStore = require('../src/settingsStore');
@@ -7,10 +6,9 @@ class AutomationService {
     constructor(sessionId = 'default') {
         this.socket = null;
         this.sessionId = sessionId;
-
-        this.settings = settingsStore.createSessionStore(
-            sessionId
-        );
+        this.settings = settingsStore.createSessionStore(sessionId);
+        this.presenceStates = new Map();
+        this.presenceDelay = 3500;
     }
 
     setSocket(socket) {
@@ -19,10 +17,8 @@ class AutomationService {
 
     setSessionId(sessionId) {
         this.sessionId = sessionId;
-
-        this.settings = settingsStore.createSessionStore(
-            sessionId
-        );
+        this.settings = settingsStore.createSessionStore(sessionId);
+        this.clearPresenceTimers();
     }
 
     getSettings() {
@@ -52,52 +48,63 @@ class AutomationService {
 
         const settings = this.getSettings();
 
-        const session = {
-            jid,
-            presence: null,
-            socket: sock
-        };
-
         if (settings.autoRead === true) {
             try {
                 await sock.readMessages([message.key]);
-
-                console.log(
-                    `[${this.sessionId}] AUTO READ: Message marked as read.`
-                );
             } catch (error) {
-                console.error(
-                    '[AUTO READ]',
-                    error.message
-                );
+                console.error('[AUTO READ]', error.message);
             }
         }
 
-        if (settings.fakeRecording === true) {
-            session.presence = 'recording';
-        } else if (settings.fakeTyping === true) {
-            session.presence = 'composing';
+        const presence = settings.fakeRecording === true
+            ? 'recording'
+            : settings.fakeTyping === true
+                ? 'composing'
+                : null;
+
+        if (!presence) {
+            return { jid, presence: null, socket: sock };
         }
 
-        if (session.presence) {
+        const existing = this.presenceStates.get(jid);
+
+        if (existing?.timer) {
+            clearTimeout(existing.timer);
+            existing.timer = null;
+        }
+
+        if (
+            !existing ||
+            existing.presence !== presence ||
+            existing.socket !== sock
+        ) {
             try {
-                await sock.sendPresenceUpdate(
-                    session.presence,
-                    jid
-                );
+                await sock.sendPresenceUpdate(presence, jid);
 
                 console.log(
-                    `[${this.sessionId}] AUTOMATION: ${session.presence.toUpperCase()} | ${jid}`
+                    `[${this.sessionId}] AUTOMATION: ${presence.toUpperCase()} | ${jid}`
                 );
             } catch (error) {
                 console.error(
                     '[AUTOMATION PRESENCE]',
                     error.message
                 );
+
+                return {
+                    jid,
+                    presence: null,
+                    socket: sock
+                };
             }
         }
 
-        return session;
+        this.presenceStates.set(jid, {
+            presence,
+            socket: sock,
+            timer: null
+        });
+
+        return { jid, presence, socket: sock };
     }
 
     async finishForMessage(session) {
@@ -105,21 +112,41 @@ class AutomationService {
             return false;
         }
 
-        try {
-            await session.socket.sendPresenceUpdate(
-                'paused',
-                session.jid
-            );
+        const state = this.presenceStates.get(session.jid);
 
-            return true;
-        } catch (error) {
-            console.error(
-                '[AUTOMATION FINISH]',
-                error.message
-            );
-
+        if (!state || state.socket !== session.socket) {
             return false;
         }
+
+        if (state.timer) {
+            clearTimeout(state.timer);
+        }
+
+        state.timer = setTimeout(async () => {
+            const latest = this.presenceStates.get(session.jid);
+
+            if (!latest || latest !== state) return;
+
+            try {
+                await latest.socket.sendPresenceUpdate(
+                    'paused',
+                    session.jid
+                );
+            } catch (error) {
+                console.error(
+                    '[AUTOMATION FINISH]',
+                    error.message
+                );
+            } finally {
+                this.presenceStates.delete(session.jid);
+            }
+        }, this.presenceDelay);
+
+        if (typeof state.timer.unref === 'function') {
+            state.timer.unref();
+        }
+
+        return true;
     }
 
     async processMessage(message, handler) {
@@ -134,7 +161,18 @@ class AutomationService {
         }
     }
 
+    clearPresenceTimers() {
+        for (const state of this.presenceStates.values()) {
+            if (state.timer) {
+                clearTimeout(state.timer);
+            }
+        }
+
+        this.presenceStates.clear();
+    }
+
     reset() {
+        this.clearPresenceTimers();
         this.socket = null;
     }
 }
