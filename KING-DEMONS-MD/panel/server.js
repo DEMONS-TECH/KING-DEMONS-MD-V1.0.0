@@ -781,23 +781,49 @@ app.get("/api/bot-status", requirePanelAccess, (req, res) => {
             : req.session.panelConnectionId;
 
         const sock = connectionManager.getSocket(sessionId);
+
         const user = sock?.user || null;
+
         const sessionInfo = connectionManager.getAllSessions()
             .find(item => String(item.id) === String(sessionId));
-        const jid = String(user?.id || req.session?.panelJid || "");
-        const number = (sessionInfo?.phoneNumber || jid.split("@")[0].split(":")[0])
-            .replace(/\D/g, "");
-        const connected = sessionInfo?.connected === true && Boolean(user?.id);
+
+        const jid = String(
+            user?.id || req.session?.panelJid || ""
+        );
+
+        const number = String(
+            sessionInfo?.phoneNumber ||
+            jid.split("@")[0].split(":")[0]
+        ).replace(/\D/g, "");
+
+        // Vrè koneksyon WhatsApp la
+        const connected =
+            sessionInfo?.connected === true &&
+            Boolean(user?.id);
+
+        // Aktivite bot la ka kanpe san WhatsApp dekonekte
+        const paused = sessionInfo?.paused === true;
 
         return res.json({
             success: true,
             connected,
-            userName: connected ? (user.name || user.notify || "WHATSAPP USER") : "",
+            paused,
+            userName: connected
+                ? (user.name || user.notify || "WHATSAPP USER")
+                : "",
             number: connected ? number : ""
         });
+
     } catch (error) {
-        console.error("[PANEL] WhatsApp status error:", error.message);
-        return res.status(500).json({ success: false, message: "Unable to read WhatsApp status." });
+        console.error(
+            "[PANEL] WhatsApp status error:",
+            error.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to read WhatsApp status."
+        });
     }
 });
 
