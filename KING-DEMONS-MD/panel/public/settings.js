@@ -62,6 +62,7 @@ el.connectionStatus = document.getElementById("connectionStatus");
 el.connectedNumber = document.getElementById("connectedNumber");
 el.userName = document.getElementById("userName");
 el.userNumber = document.getElementById("userNumber");
+
 el.connectedState = document.getElementById("connectedState");
 el.disconnectedState = document.getElementById("disconnectedState");
 el.backButton = document.getElementById("backButton");
@@ -109,7 +110,9 @@ function showSettingsMessage(message, success = false) {
     el.message.textContent = message;
     el.message.style.marginTop = "15px";
     el.message.style.fontSize = "13px";
-    el.message.style.color = success ? "#00d084" : "#ff5252";
+    el.message.style.color = success
+        ? "#00d084"
+        : "#ff5252";
 }
 
 /* GET SETTINGS DATA */
@@ -126,14 +129,9 @@ function getSettingsData() {
         ownerNumber: getValue("ownerNumber").trim(),
         mode: getValue("botMode"),
 
-        // AUTO REACTION
         autoReaction: {
             enabled: getChecked("autoReactionEnabled"),
-
-            mode: getValue(
-                "autoReactionMode",
-                "ai"
-            ),
+            mode: getValue("autoReactionMode", "ai"),
 
             statusEmojis: parseEmojiList(
                 getValue("statusReactEmojis")
@@ -144,19 +142,17 @@ function getSettingsData() {
             )
         },
 
-        // SYSTEM AUTOMATION
         automation: {
             alwaysOnline: getChecked("alwaysOnline"),
             fakeTyping: getChecked("fakeTyping"),
 
-fakeRecording:
-    !getChecked("fakeTyping") &&
-    getChecked("fakeRecording"),
+            fakeRecording:
+                !getChecked("fakeTyping") &&
+                getChecked("fakeRecording"),
 
             statusSeen: getChecked("statusSeen"),
             statusReact: getChecked("statusReact"),
             statusReply: getChecked("statusReply"),
-
             autoReact: getChecked("autoReact"),
             autoRead: getChecked("autoRead"),
 
@@ -166,15 +162,9 @@ fakeRecording:
 
             antiSpam: getChecked("antiSpam"),
 
-            // ANTI DELETE
             antiDelete: {
                 enabled: getChecked("antiDeleteEnabled"),
-
-                mode: getValue(
-                    "antiDeleteMode",
-                    "all"
-                ),
-
+                mode: getValue("antiDeleteMode", "all"),
                 action: getValue(
                     "antiDeleteAction",
                     "same-chat"
@@ -183,10 +173,8 @@ fakeRecording:
 
             antiLink: getChecked("antiLink"),
 
-            // ANTI BOT
             antiBot: {
                 enabled: getChecked("antiBotEnabled"),
-
                 action: getValue(
                     "antiBotAction",
                     "delete"
@@ -196,12 +184,9 @@ fakeRecording:
             antiBug: getChecked("antiBug"),
             antiCall: getChecked("antiCall"),
 
-            // GROUP MANAGEMENT
             groupAdmin: getValue("groupAdmin").trim(),
             groupOpen: getValue("groupOpen"),
             groupClose: getValue("groupClose"),
-
-            // GROUP BIOGRAPHY
             groupBio: getValue("groupBio").trim()
         }
     };
@@ -229,39 +214,21 @@ async function loadSettings() {
 
         const data = result.settings;
 
-        // GENERAL CONFIGURATION
-        setValue(
-            "botName",
-            data.botName,
-            "KING DEMONS MD V1.0.0"
-        );
-
+        setValue("botName", data.botName, "KING DEMONS MD V1.0.0");
         setValue("botLocation", data.location, "Haïti");
         setValue("botOld", data.botOld, "999");
         setValue("botFooter", data.botFooter, "KING DEMONS");
         setValue("botPrefix", data.prefix, ".");
         setValue("botLanguage", data.language, "en");
 
-        // OWNER CONFIGURATION
         setValue("ownerName", data.ownerName, "DEMONS-TECH");
         setValue("ownerNumber", data.ownerNumber);
-
-        // BOT MODE
         setValue("botMode", data.mode, "public");
 
-        // AUTO REACTION
         const reaction = data.autoReaction || {};
 
-        setChecked(
-            "autoReactionEnabled",
-            reaction.enabled
-        );
-
-        setValue(
-            "autoReactionMode",
-            reaction.mode,
-            "ai"
-        );
+        setChecked("autoReactionEnabled", reaction.enabled);
+        setValue("autoReactionMode", reaction.mode, "ai");
 
         setValue(
             "statusReactEmojis",
@@ -277,10 +244,9 @@ async function loadSettings() {
                 : ""
         );
 
-        // SYSTEM AUTOMATION
         const automation = data.automation || {};
 
-        const automationToggles = [
+        [
             "alwaysOnline",
             "fakeTyping",
             "fakeRecording",
@@ -293,31 +259,19 @@ async function loadSettings() {
             "antiLink",
             "antiBug",
             "antiCall"
-        ];
-
-        automationToggles.forEach(key => {
+        ].forEach(key => {
             setChecked(key, automation[key]);
         });
 
-        // EXCLUDED NUMBERS
         setValue(
             "excludedNumbers",
             automation.excludedNumbers
         );
 
-        // ANTI DELETE
         const antiDelete = automation.antiDelete || {};
 
-        setChecked(
-            "antiDeleteEnabled",
-            antiDelete.enabled
-        );
-
-        setValue(
-            "antiDeleteMode",
-            antiDelete.mode,
-            "all"
-        );
+        setChecked("antiDeleteEnabled", antiDelete.enabled);
+        setValue("antiDeleteMode", antiDelete.mode, "all");
 
         setValue(
             "antiDeleteAction",
@@ -325,13 +279,9 @@ async function loadSettings() {
             "same-chat"
         );
 
-        // ANTI BOT
         const antiBot = automation.antiBot || {};
 
-        setChecked(
-            "antiBotEnabled",
-            antiBot.enabled
-        );
+        setChecked("antiBotEnabled", antiBot.enabled);
 
         setValue(
             "antiBotAction",
@@ -339,12 +289,9 @@ async function loadSettings() {
             "delete"
         );
 
-        // GROUP MANAGEMENT
         setValue("groupAdmin", automation.groupAdmin);
         setValue("groupOpen", automation.groupOpen);
         setValue("groupClose", automation.groupClose);
-
-        // GROUP BIOGRAPHY
         setValue("groupBio", automation.groupBio);
 
         showSettingsMessage(
@@ -366,6 +313,8 @@ async function loadSettings() {
 
 /* WHATSAPP CONNECTION STATUS */
 
+let currentBotPaused = false;
+
 async function loadConnectionStatus() {
     if (!el.connectionStatus) return;
 
@@ -386,9 +335,13 @@ async function loadConnectionStatus() {
 
         const connected = result.connected === true;
 
-        el.connectionStatus.textContent = connected
-            ? "🟢 CONNECTED"
-            : "🔴 DISCONNECTED";
+        currentBotPaused = result.paused === true;
+
+        el.connectionStatus.textContent = !connected
+            ? "🔴 WHATSAPP DISCONNECTED"
+            : currentBotPaused
+                ? "⏸️ BOT PAUSED"
+                : "🟢 CONNECTED";
 
         if (el.connectedNumber) {
             el.connectedNumber.textContent = result.number
@@ -406,29 +359,9 @@ async function loadConnectionStatus() {
                 result.number || "NOT AVAILABLE";
         }
 
-        if (el.connectedState) {
-            el.connectedState.classList.toggle(
-                "active",
-                connected
-            );
-
-            el.connectedState.classList.toggle(
-                "connected",
-                connected
-            );
-        }
-
-        if (el.disconnectedState) {
-            el.disconnectedState.classList.toggle(
-                "active",
-                !connected
-            );
-
-            el.disconnectedState.classList.toggle(
-                "disconnected",
-                !connected
-            );
-        }
+        updateBotActivityButtons(
+            connected && !currentBotPaused
+        );
 
     } catch (error) {
         console.error(
@@ -439,17 +372,14 @@ async function loadConnectionStatus() {
         el.connectionStatus.textContent =
             "⚠️ STATUS UNAVAILABLE";
 
-        if (el.connectedNumber) {
-            el.connectedNumber.textContent = "📱";
-        }
+        el.connectedNumber &&
+            (el.connectedNumber.textContent = "📱");
 
-        if (el.userName) {
-            el.userName.textContent = "NOT AVAILABLE";
-        }
+        el.userName &&
+            (el.userName.textContent = "NOT AVAILABLE");
 
-        if (el.userNumber) {
-            el.userNumber.textContent = "NOT AVAILABLE";
-        }
+        el.userNumber &&
+            (el.userNumber.textContent = "NOT AVAILABLE");
 
         el.connectedState?.classList.remove(
             "active",
@@ -463,12 +393,114 @@ async function loadConnectionStatus() {
     }
 }
 
+/* UPDATE CONNECTED / DISCONNECTED BUTTONS */
+
+function updateBotActivityButtons(active) {
+    if (el.connectedState) {
+        el.connectedState.classList.toggle(
+            "active",
+            active
+        );
+
+        el.connectedState.classList.toggle(
+            "connected",
+            active
+        );
+    }
+
+    if (el.disconnectedState) {
+        el.disconnectedState.classList.toggle(
+            "active",
+            !active
+        );
+
+        el.disconnectedState.classList.toggle(
+            "disconnected",
+            !active
+        );
+    }
+}
+
+/* PAUSE / RESUME BOT ACTIVITY */
+
+let botActivityBusy = false;
+
+async function setBotActivity(paused) {
+    if (botActivityBusy) return;
+
+    botActivityBusy = true;
+
+    const buttons = [
+        el.connectedState,
+        el.disconnectedState
+    ].filter(Boolean);
+
+    buttons.forEach(button => {
+        button.style.pointerEvents = "none";
+        button.style.opacity = "0.6";
+    });
+
+    try {
+        const response = await fetch(
+            paused
+                ? "/api/bot/pause"
+                : "/api/bot/resume",
+            {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+            throw new Error(
+                result.message ||
+                "Unable to update bot activity."
+            );
+        }
+
+        currentBotPaused = paused;
+
+        showSettingsMessage(
+            paused
+                ? "Bot activity paused. WhatsApp session preserved."
+                : "Bot activity resumed successfully.",
+            true
+        );
+
+        await loadConnectionStatus();
+
+    } catch (error) {
+        console.error(
+            "[KING DEMONS] Bot activity error:",
+            error
+        );
+
+        showSettingsMessage(
+            error.message ||
+            "Unable to update bot activity."
+        );
+
+    } finally {
+        botActivityBusy = false;
+
+        buttons.forEach(button => {
+            button.style.pointerEvents = "";
+            button.style.opacity = "";
+        });
+    }
+}
+
 /* SAVE SETTINGS */
 
 async function saveSettings() {
     const settings = getSettingsData();
 
-    // REQUIRED FIELDS
     if (!settings.botName || !settings.prefix) {
         showSettingsMessage(
             "Bot name and prefix are required."
@@ -476,15 +508,15 @@ async function saveSettings() {
         return;
     }
 
-    // REACTION VALIDATION
-    if (!["ai", "custom"].includes(settings.autoReaction.mode)) {
+    if (!["ai", "custom"].includes(
+        settings.autoReaction.mode
+    )) {
         showSettingsMessage(
             "Invalid auto reaction mode."
         );
         return;
     }
 
-    // ANTI DELETE VALIDATION
     if (!["private", "group", "all"].includes(
         settings.automation.antiDelete.mode
     )) {
@@ -503,7 +535,6 @@ async function saveSettings() {
         return;
     }
 
-    // ANTI BOT VALIDATION
     if (!["delete", "delete-copy"].includes(
         settings.automation.antiBot.action
     )) {
@@ -513,7 +544,6 @@ async function saveSettings() {
         return;
     }
 
-    // SAVE BUTTON LOADING
     if (el.saveButton) {
         el.saveButton.disabled = true;
         el.saveButton.textContent = "Saving...";
@@ -536,7 +566,8 @@ async function saveSettings() {
 
         if (!response.ok || !result.success) {
             throw new Error(
-                result.message || "Unable to save settings."
+                result.message ||
+                "Unable to save settings."
             );
         }
 
@@ -552,7 +583,8 @@ async function saveSettings() {
         );
 
         showSettingsMessage(
-            error.message || "An error occurred while saving."
+            error.message ||
+            "An error occurred while saving."
         );
 
     } finally {
@@ -563,10 +595,10 @@ async function saveSettings() {
     }
 }
 
-
 /* INITIALIZE SETTINGS PANEL */
 
 let settingsInitialized = false;
+let connectionRefreshTimer = null;
 
 function initializeSettings() {
     if (settingsInitialized) return;
@@ -580,16 +612,21 @@ function initializeSettings() {
 
     settingsInitialized = true;
 
-    // SAVE BUTTON
+    /* SAVE BUTTON */
+
     el.saveButton.addEventListener(
         "click",
         saveSettings
     );
 
-    // BACK BUTTON
+    /* BACK BUTTON */
+
     if (el.backButton) {
         el.backButton.addEventListener("click", () => {
-            if (window.history.length > 1) {
+            if (
+                document.referrer &&
+                new URL(document.referrer).origin === window.location.origin
+            ) {
                 window.history.back();
             } else {
                 window.location.href = "/";
@@ -597,9 +634,21 @@ function initializeSettings() {
         });
     }
 
-    // FAKE TYPING / FAKE RECORDING
-    if (el.fakeTyping && el.fakeRecording) {
+    /* CONNECTED: RESUME BOT */
 
+    el.connectedState?.addEventListener("click", () => {
+        setBotActivity(false);
+    });
+
+    /* DISCONNECTED: PAUSE BOT */
+
+    el.disconnectedState?.addEventListener("click", () => {
+        setBotActivity(true);
+    });
+
+    /* FAKE TYPING / FAKE RECORDING */
+
+    if (el.fakeTyping && el.fakeRecording) {
         el.fakeTyping.addEventListener("change", () => {
             if (el.fakeTyping.checked) {
                 el.fakeRecording.checked = false;
@@ -613,12 +662,18 @@ function initializeSettings() {
         });
     }
 
-    // LOAD DATA
+    /* LOAD DATA */
+
     loadSettings();
     loadConnectionStatus();
 
-    // REFRESH CONNECTION EVERY 10 SECONDS
-    setInterval(
+    /* REFRESH STATUS */
+
+    if (connectionRefreshTimer) {
+        clearInterval(connectionRefreshTimer);
+    }
+
+    connectionRefreshTimer = setInterval(
         loadConnectionStatus,
         10000
     );
