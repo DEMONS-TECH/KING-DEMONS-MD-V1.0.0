@@ -588,6 +588,60 @@
                 <!-- CONNECTION STATUS -->
                 <div class="access-status">
 
+                <!-- LIVE SYSTEM AVAILABILITY -->
+                <section class="system-monitor-card" aria-live="polite">
+                    <h2 class="system-monitor-heading">SYSTEM AVAILABILITY</h2>
+
+                    <p class="system-availability-number" id="systemAvailability">
+                        Checking...
+                    </p>
+
+                    <div
+                        class="system-availability-track"
+                        role="progressbar"
+                        aria-label="System availability"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        aria-valuenow="0"
+                        id="systemAvailabilityBar"
+                    >
+                        <span
+                            class="system-availability-fill"
+                            id="systemAvailabilityFill"
+                        ></span>
+                    </div>
+
+                    <p class="system-monitor-caption" id="systemMonitorCaption">
+                        Automated system monitoring
+                    </p>
+                </section>
+
+                <section class="system-status-grid" aria-label="System components status">
+                    <article class="system-status-item">
+                        <span class="system-status-icon">▣</span>
+                        <h3>Runtime Status</h3>
+                        <p class="system-status-value" id="runtimeStatus">Checking...</p>
+                    </article>
+
+                    <article class="system-status-item">
+                        <span class="system-status-icon">♢</span>
+                        <h3>System Integrity</h3>
+                        <p class="system-status-value" id="integrityStatus">Checking...</p>
+                    </article>
+
+                    <article class="system-status-item">
+                        <span class="system-status-icon">▦</span>
+                        <h3>Core Engine</h3>
+                        <p class="system-status-value" id="coreEngineStatus">Checking...</p>
+                    </article>
+
+                    <article class="system-status-item">
+                        <span class="system-status-icon">☰</span>
+                        <h3>Feature Engine</h3>
+                        <p class="system-status-value" id="featureEngineStatus">Checking...</p>
+                    </article>
+                </section>
+
                     <div
                         id="accessConnected"
                         class="status-choice connected"
@@ -1115,9 +1169,11 @@
     <!-- ORIGINAL SETTINGS JAVASCRIPT -->
     <script src="/settings.js"></script>
 
+
     <!-- ACCESS VERIFICATION -->
     <script>
     (() => {
+        "use strict";
 
         const translations = {
             en: {
@@ -1128,7 +1184,6 @@
                 wait: "Verifying access...",
                 bad: "Invalid or expired access code."
             },
-
             fr: {
                 number: "Numéro :",
                 code: "Code :",
@@ -1137,7 +1192,6 @@
                 wait: "Vérification en cours...",
                 bad: "Code d'accès invalide ou expiré."
             },
-
             es: {
                 number: "Número:",
                 code: "Código:",
@@ -1146,7 +1200,6 @@
                 wait: "Verificando acceso...",
                 bad: "Código de acceso inválido o caducado."
             },
-
             zh: {
                 number: "号码：",
                 code: "验证码：",
@@ -1157,62 +1210,68 @@
             }
         };
 
-        const language =
-            document.getElementById('accessLanguage');
+        const language = document.getElementById("accessLanguage");
+        const form = document.getElementById("settingsAccessForm");
+        const numberInput = document.getElementById("accessNumber");
+        const codeInput = document.getElementById("accessCode");
+        const message = document.getElementById("accessMessage");
+        const verifyButton = document.getElementById("verifyAccessButton");
 
-        const form =
-            document.getElementById('settingsAccessForm');
-
-        const numberInput =
-            document.getElementById('accessNumber');
-
-        const codeInput =
-            document.getElementById('accessCode');
-
-        const message =
-            document.getElementById('accessMessage');
-
-        const verifyButton =
-            document.getElementById('verifyAccessButton');
-
-        const connected =
-            document.getElementById('accessConnected');
-
-        const disconnected =
-            document.getElementById('accessDisconnected');
+        const connected = document.getElementById("accessConnected");
+        const disconnected = document.getElementById("accessDisconnected");
 
         const progressDisplays = [
             {
-                percent: document.getElementById('accessSessionPercent'),
-                fill: document.getElementById('accessSessionProgressFill'),
-                bar: document.getElementById('accessSessionProgressbar'),
-                caption: document.getElementById('accessSessionCaption')
+                percent: document.getElementById("accessSessionPercent"),
+                fill: document.getElementById("accessSessionProgressFill"),
+                bar: document.getElementById("accessSessionProgressbar"),
+                caption: document.getElementById("accessSessionCaption")
             },
             {
-                percent: document.getElementById('panelSessionPercent'),
-                fill: document.getElementById('panelSessionProgressFill'),
-                bar: document.getElementById('panelSessionProgressbar'),
-                caption: document.getElementById('panelSessionCaption')
+                percent: document.getElementById("panelSessionPercent"),
+                fill: document.getElementById("panelSessionProgressFill"),
+                bar: document.getElementById("panelSessionProgressbar"),
+                caption: document.getElementById("panelSessionCaption")
             }
         ];
 
         let progressAnimationFrame = null;
         let currentSessionProgress = 0;
+        let verificationBusy = false;
+        let lastAutomaticAttempt = "";
+        let automaticTimer = null;
 
         function renderSessionProgress(value, caption) {
             const progress = Math.max(0, Math.min(100, Number(value) || 0));
             currentSessionProgress = progress;
 
             progressDisplays.forEach(display => {
-                if (display.percent) display.percent.textContent = `${Math.round(progress)}%`;
-                if (display.fill) display.fill.style.width = `${progress}%`;
-                if (display.bar) display.bar.setAttribute('aria-valuenow', String(Math.round(progress)));
-                if (display.caption && caption) display.caption.textContent = caption;
+                if (display.percent) {
+                    display.percent.textContent = `${Math.round(progress)}%`;
+                }
+
+                if (display.fill) {
+                    display.fill.style.width = `${progress}%`;
+                }
+
+                if (display.bar) {
+                    display.bar.setAttribute(
+                        "aria-valuenow",
+                        String(Math.round(progress))
+                    );
+                }
+
+                if (display.caption && caption) {
+                    display.caption.textContent = caption;
+                }
             });
         }
 
         function animateSessionProgress(target, caption) {
-            if (progressAnimationFrame) cancelAnimationFrame(progressAnimationFrame);
+            if (progressAnimationFrame) {
+                cancelAnimationFrame(progressAnimationFrame);
+            }
+
             const start = currentSessionProgress;
             const end = Math.max(0, Math.min(100, Number(target) || 0));
             const startedAt = performance.now();
@@ -1221,146 +1280,181 @@
             function step(now) {
                 const ratio = Math.min(1, (now - startedAt) / duration);
                 const eased = 1 - Math.pow(1 - ratio, 3);
-                renderSessionProgress(start + (end - start) * eased, caption);
-                if (ratio < 1) progressAnimationFrame = requestAnimationFrame(step);
-                else progressAnimationFrame = null;
+
+                renderSessionProgress(
+                    start + (end - start) * eased,
+                    caption
+                );
+
+                if (ratio < 1) {
+                    progressAnimationFrame = requestAnimationFrame(step);
+                } else {
+                    progressAnimationFrame = null;
+                }
             }
+
             progressAnimationFrame = requestAnimationFrame(step);
         }
 
+        function updateStatus(isConnected) {
+            connected.className =
+                "status-choice connected" +
+                (isConnected ? " selected" : "");
+
+            disconnected.className =
+                "status-choice disconnected" +
+                (!isConnected ? " selected" : "");
+        }
+
         function grantPanelAccess(messageText) {
-            document.body.classList.add('access-granted');
+            document.body.classList.add("access-granted");
+
             window.KING_DEMONS_SETTINGS_AUTHORIZED = true;
+
             updateStatus(true);
-            animateSessionProgress(100, 'Panel access session is active.');
+
+            animateSessionProgress(
+                100,
+                "Panel access session is active."
+            );
+
             if (messageText) {
-                message.style.color = '#00d084';
+                message.style.color = "#00d084";
                 message.textContent = messageText;
             }
-            if (typeof window.initializeSettings === 'function') {
+
+            if (typeof window.initializeSettings === "function") {
                 window.initializeSettings();
             }
         }
 
         async function restorePanelAccess() {
-            renderSessionProgress(0, 'Checking panel access session...');
+            renderSessionProgress(
+                0,
+                "Checking panel access session..."
+            );
+
             try {
-                const response = await fetch('/api/access/session', {
-                    method: 'GET',
-                    credentials: 'same-origin',
-                    cache: 'no-store'
+                const response = await fetch("/api/access/session", {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store"
                 });
+
                 const data = await response.json();
-                if (response.ok && data.success === true && data.authenticated === true) {
-                    grantPanelAccess('Panel access session restored.');
+
+                if (
+                    response.ok &&
+                    data.success === true &&
+                    data.authenticated === true
+                ) {
+                    grantPanelAccess("Panel access session restored.");
                     return true;
                 }
             } catch (error) {
-                console.error('[KING DEMONS] Session restore error:', error);
+                console.error(
+                    "[KING DEMONS] Session restore error:",
+                    error
+                );
             }
-            document.body.classList.remove('access-granted');
+
+            document.body.classList.remove("access-granted");
+
             window.KING_DEMONS_SETTINGS_AUTHORIZED = false;
-            renderSessionProgress(0, 'Waiting for access verification.');
+
+            renderSessionProgress(
+                0,
+                "Waiting for access verification."
+            );
+
             updateStatus(false);
+
             return false;
         }
 
-        function updateStatus(isConnected) {
-
-            connected.className =
-                'status-choice connected' +
-                (isConnected ? ' selected' : '');
-
-            disconnected.className =
-                'status-choice disconnected' +
-                (!isConnected ? ' selected' : '');
-
-        }
-
         function updateLanguage() {
-
             const selected =
-                translations[language.value] ||
-                translations.en;
+                translations[language.value] || translations.en;
 
-            document.documentElement.lang =
-                language.value;
+            document.documentElement.lang = language.value;
 
-            document.getElementById('accessNumberLabel').textContent =
+            document.getElementById("accessNumberLabel").textContent =
                 selected.number;
 
-            document.getElementById('accessCodeLabel').textContent =
+            document.getElementById("accessCodeLabel").textContent =
                 selected.code;
 
-            verifyButton.textContent =
-                selected.verify;
+            verifyButton.textContent = selected.verify;
 
-            document.getElementById('accessIntro').textContent =
+            document.getElementById("accessIntro").textContent =
                 selected.intro;
 
             localStorage.setItem(
-                'kingDemonsLanguage',
+                "kingDemonsLanguage",
                 language.value
             );
-
         }
 
-        language.addEventListener(
-            'change',
-            updateLanguage
-        );
-
-        const savedLanguage =
-            localStorage.getItem('kingDemonsLanguage');
-
-        if (
-            savedLanguage &&
-            translations[savedLanguage]
-        ) {
-            language.value = savedLanguage;
-        }
-
-        updateLanguage();
-
-        // Restore the authenticated panel session after page reload.
-        restorePanelAccess();
-
-        form.addEventListener('submit', async (event) => {
-
-            event.preventDefault();
+        async function verifyAccess(automatic = false) {
+            if (verificationBusy) return;
 
             const selected =
-                translations[language.value] ||
-                translations.en;
+                translations[language.value] || translations.en;
 
-            const number =
-                numberInput.value.replace(/\D/g, '');
-
-            const code =
-                codeInput.value.trim().toUpperCase();
+            const number = numberInput.value.replace(/\D/g, "");
+            const code = codeInput.value.trim().toUpperCase();
 
             if (!number || !code) {
-                message.style.color = '#ff5252';
-                message.textContent = selected.bad;
+                if (!automatic) {
+                    message.style.color = "#ff5252";
+                    message.textContent = selected.bad;
+                }
                 return;
             }
 
+            if (number.length < 8 || number.length > 15) {
+                if (!automatic) {
+                    message.style.color = "#ff5252";
+                    message.textContent = selected.bad;
+                }
+                return;
+            }
+
+            if (!/^[A-Z0-9]{6}$/.test(code)) {
+                if (!automatic) {
+                    message.style.color = "#ff5252";
+                    message.textContent = selected.bad;
+                }
+                return;
+            }
+
+            const attemptKey = `${number}:${code}`;
+
+            if (automatic && attemptKey === lastAutomaticAttempt) {
+                return;
+            }
+
+            if (automatic) {
+                lastAutomaticAttempt = attemptKey;
+            }
+
+            verificationBusy = true;
+
             updateStatus(false);
 
-            message.style.color = '#ffb3b3';
+            message.style.color = "#ffb3b3";
             message.textContent = selected.wait;
 
             verifyButton.disabled = true;
 
             try {
-
-                const response = await fetch('/api/access/redeem', {
-                    method: 'POST',
+                const response = await fetch("/api/access/redeem", {
+                    method: "POST",
                     headers: {
-                        'Content-Type': 'application/json'
+                        "Content-Type": "application/json"
                     },
-                    credentials: 'same-origin',
-                    cache: 'no-store',
+                    credentials: "same-origin",
+                    cache: "no-store",
                     body: JSON.stringify({
                         number: number,
                         code: code
@@ -1373,7 +1467,7 @@
                     data = await response.json();
                 } catch (jsonError) {
                     throw new Error(
-                        'Server returned an invalid response.'
+                        "Server returned an invalid response."
                     );
                 }
 
@@ -1382,41 +1476,85 @@
                     !data.success ||
                     !data.authenticated
                 ) {
-
                     updateStatus(false);
 
-                    message.style.color = '#ff5252';
-
-                    message.textContent =
-                        data.message || selected.bad;
+                    message.style.color = "#ff5252";
+                    message.textContent = data.message || selected.bad;
 
                     return;
                 }
 
                 grantPanelAccess(
-                    data.message || 'Access verified.'
+                    data.message || "Access verified."
                 );
 
             } catch (error) {
-
                 console.error(
-                    '[KING DEMONS ACCESS ERROR]',
+                    "[KING DEMONS ACCESS ERROR]",
                     error
                 );
 
                 updateStatus(false);
 
-                message.style.color = '#ff5252';
-
+                message.style.color = "#ff5252";
                 message.textContent =
                     error.message || selected.bad;
 
             } finally {
-
+                verificationBusy = false;
                 verifyButton.disabled = false;
+            }
+        }
 
+        function scheduleAutomaticVerification() {
+            clearTimeout(automaticTimer);
+
+            if (document.body.classList.contains("access-granted")) {
+                return;
             }
 
+            automaticTimer = setTimeout(() => {
+                verifyAccess(true);
+            }, 500);
+        }
+
+        language.addEventListener("change", updateLanguage);
+
+        numberInput.addEventListener("input", () => {
+            lastAutomaticAttempt = "";
+            scheduleAutomaticVerification();
+        });
+
+        codeInput.addEventListener("input", () => {
+            codeInput.value = codeInput.value
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, "");
+
+            lastAutomaticAttempt = "";
+            scheduleAutomaticVerification();
+        });
+
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+
+            // Manual VERIFY always allows a fresh attempt.
+            lastAutomaticAttempt = "";
+
+            verifyAccess(false);
+        });
+
+        const savedLanguage =
+            localStorage.getItem("kingDemonsLanguage");
+
+        if (savedLanguage && translations[savedLanguage]) {
+            language.value = savedLanguage;
+        }
+
+        updateLanguage();
+
+        // Restore existing authenticated session first.
+        restorePanelAccess().then(() => {
+            scheduleAutomaticVerification();
         });
 
     })();
