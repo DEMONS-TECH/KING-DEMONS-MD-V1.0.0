@@ -407,6 +407,7 @@ app.post("/api/login", async (req, res) => {
     }
 });
 
+
 // =========================================
 // WHATSAPP ACCESS CODE REDEMPTION
 // =========================================
@@ -421,7 +422,24 @@ app.post("/api/access/redeem", async (req, res) => {
         });
     }
 
+    // Retrieve and normalize the WhatsApp number.
+    const number = String(
+        req.body?.number || ""
+    ).replace(/\D/g, "");
+
     const code = req.body?.code;
+
+    if (
+        number.length < 8 ||
+        number.length > 15
+    ) {
+        registerFailedAccessAttempt(key);
+
+        return res.status(400).json({
+            success: false,
+            message: "Invalid WhatsApp number."
+        });
+    }
 
     if (
         typeof code !== "string" ||
@@ -454,6 +472,24 @@ app.post("/api/access/redeem", async (req, res) => {
             });
         }
 
+        // Compare the submitted number with the number
+        // associated with the access code.
+        const storedNumber = access.jid
+            .split("@")[0]
+            .replace(/\D/g, "");
+
+        if (
+            !storedNumber ||
+            storedNumber !== number
+        ) {
+            registerFailedAccessAttempt(key);
+
+            return res.status(401).json({
+                success: false,
+                message: "WhatsApp number and access code do not match."
+            });
+        }
+
         accessAttempts.delete(key);
 
         // PREVENT SESSION FIXATION
@@ -465,14 +501,13 @@ app.post("/api/access/redeem", async (req, res) => {
         });
 
         req.session.isPanelUser = true;
-req.session.panelJid = access.jid;
+        req.session.panelJid = access.jid;
 
-// Token sekirite pou verifye aksè panel la.
-req.session.panelConnectionSessionId = access.sessionId;
-
-// ID sesyon WhatsApp pou li ak anrejistre bon paramèt yo.
-req.session.panelConnectionId = access.connectionId;
+        // Security token for panel access.
         req.session.panelConnectionSessionId = access.sessionId;
+
+        // WhatsApp connection ID.
+        req.session.panelConnectionId = access.connectionId;
 
         await new Promise((resolve, reject) => {
             req.session.save(error => {
