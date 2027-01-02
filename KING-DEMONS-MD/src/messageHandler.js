@@ -108,6 +108,19 @@ async function messageHandler(sock, message, sessionId = 'default') {
         const args = commandText.split(/\s+/);
         const commandName = args.shift()?.toLowerCase();
 
+// =========================================
+// SETTINGS COMMAND - DM ONLY
+// KING DEMONS MD
+// =========================================
+
+if (
+    ['setting', 'settings'].includes(commandName) &&
+    isGroup
+) {
+    console.log('[SETTINGS BLOCKED] Settings command is DM only');
+    return false;
+}
+
         if (!commandName) {
             console.log('[DEBUG] Command name missing');
             return false;
