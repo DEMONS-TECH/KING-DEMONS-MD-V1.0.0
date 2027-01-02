@@ -109,16 +109,30 @@ async function messageHandler(sock, message, sessionId = 'default') {
         const commandName = args.shift()?.toLowerCase();
 
 // =========================================
-// SETTINGS COMMAND - DM ONLY
+// SETTINGS COMMAND - OWNER DM ONLY
 // KING DEMONS MD
 // =========================================
 
-if (
-    ['setting', 'settings'].includes(commandName) &&
-    isGroup
-) {
-    console.log('[SETTINGS BLOCKED] Settings command is DM only');
-    return false;
+if (['setting', 'settings'].includes(commandName)) {
+
+    const ownerNumber = String(
+        settings.ownerNumber || config.OWNER_NUMBER || ''
+    ).replace(/\D/g, '');
+
+    const senderNumber = String(sender)
+        .split('@')[0]
+        .replace(/\D/g, '');
+
+    const isOwner =
+        Boolean(ownerNumber) &&
+        senderNumber === ownerNumber;
+
+    if (isGroup || !isOwner) {
+        console.log(
+            '[SETTINGS BLOCKED] Only owner can use settings in DM'
+        );
+        return false;
+    }
 }
 
         if (!commandName) {
