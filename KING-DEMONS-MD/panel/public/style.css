@@ -36,7 +36,10 @@ body {
     overflow-x: hidden;
 }
 
-/* BACKGROUND VIDEO */
+/* =====================================
+   KING DEMONS MD
+   GLOBAL VIDEO BACKGROUND
+===================================== */
 
 .background-video {
     position: fixed;
@@ -45,13 +48,21 @@ body {
     height: 100%;
     object-fit: cover;
     z-index: -2;
+    pointer-events: none;
 }
 
 .background-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.88);
+    background: rgba(0, 0, 0, 0.65);
     z-index: -1;
+    pointer-events: none;
+}
+
+body {
+    position: relative;
+    min-height: 100vh;
+    background: transparent !important;
 }
 
 /* MAIN LAYOUT */
