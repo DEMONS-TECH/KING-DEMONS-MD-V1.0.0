@@ -1,134 +1,47 @@
 
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-
-const settingsStore = require('../src/settingsStore');
-const config = require('../src/config');
-const panelAccessService = require('./panelAccessService');
-
-const LOGO_PATH = path.resolve(__dirname, '../assets/logo.png');
-
-function getAutomationStatus(value) {
-    // Sipòte ni true/false ni { enabled: true/false }.
-    if (value && typeof value === 'object') {
-        return value.enabled === true ? 'ON' : 'OFF';
-    }
-
-    return value === true ? 'ON' : 'OFF';
-}
-
-function getPhoneNumber(jid) {
-    if (!jid) return 'Pa disponib';
-
-    return jid.split('@')[0].split(':')[0];
-}
-
-function getPanelUrl() {
-    let panelUrl =
-        process.env.PANEL_URL_SETTINGS ||
-        process.env.PANEL_URL;
-
-    if (!panelUrl) {
-        return 'SETTINGS URL NOT CONFIGURED';
-    }
-
-    panelUrl = panelUrl.trim().replace(/\/+$/, '');
-
-    if (panelUrl.endsWith('/settings')) {
-        return panelUrl;
-    }
-
-    return `${panelUrl}/settings`;
-}
-
-function buildSettingsMessage(settings, userName, userNumber) {
-    const automation = settings.automation || {};
-
-    return `╔═══『 👹 』════════════╗
-KING DEMONS
-⚜️ PANEL SETTINGS ⚜️
-╚════════════『 👹 』═══╝
-
-      👤 *USER INFORMATION*
-
-◈ USER NAME       : ${userName}
-◈ NUMBER USER     : ${userNumber}
-◈ BOT LOCATION    : ${settings.location || 'Haïti'}
-◈ BOT PREFIX      : ${settings.prefix || '.'}
-◈ BOT MODE        : ${settings.mode || 'public'}
-◈ BOT LANGUAGE    : ${settings.language || 'ht'}
-◈ BOT ÂGE         : ${settings.botOld || 'Pa disponib'}
-
-━━━━━━━━━━━━━━━━━━━━━━
-
-  ⚡ *SYSTEM AUTOMATION* ⚡
-
-🟢 Always online       : ${getAutomationStatus(automation.alwaysOnline)}
-✍️ Fake typing         : ${getAutomationStatus(automation.fakeTyping)}
-🎤 Fake recording      : ${getAutomationStatus(automation.fakeRecording)}
-👁️ Status seen         : ${getAutomationStatus(automation.statusSeen)}
-💖 Status react        : ${getAutomationStatus(automation.statusReact)}
-💌 Status Reply        : ${getAutomationStatus(automation.statusReply)}
-⚡ Auto Réact           : ${getAutomationStatus(automation.autoReact)}
-📖 Auto reed            : ${getAutomationStatus(automation.autoRead)}
-🚷 Auto block           : ${getAutomationStatus(automation.autoBlock)}
-🚫 Anti spam            : ${getAutomationStatus(automation.antiSpam)}
-🔗 Anti link            : ${getAutomationStatus(automation.antiLink)}
-👹 Anti bug             : ${getAutomationStatus(automation.antiBug)}
-📵 Anti call            : ${getAutomationStatus(automation.antiCall)}
-🗑️ Anti delete          : ${getAutomationStatus(automation.antiDelete)}
-👾 Anti bot             : ${getAutomationStatus(automation.antiBot)}
-
-╭━━━━━━━━━━━━━━━━━━━━━━╮
-   👑 POWERED BY KING DEMONS ⚡
-╰━━━━━━━━━━━━━━━━━━━━━━╯`;
-}
-
-function buildLoginMessage(ownerNumber, accessCode, panelUrl) {
-    return `╔═══『 🔐 』════════════╗
-       *KING DEMONS LOGIN*
-╚════════════『 🔐 』═══╝
-
-       ✨ *Owner Number*
-       ╰───➤ ${ownerNumber}
-
-       🔑 *Verification Code*
-       ╰───➤ ${accessCode}
-
-       🌐 *Web Settings*
-       ╰───➤ ${panelUrl}
-
-╭━━━━━━━━━━━━━━━━━━━━━━╮
-   👹 *KEEP SAFE & DON'T SHARE* 👹
-╰━━━━━━━━━━━━━━━━━━━━━━╯
-
-          ⚡ *BY DEMONS TECH* ⚡`;
-}
-
 async function sendSettings(context) {
-            const {
-            sock,
-            jid,
-            sender,
-            pushName,
-            isGroup,
-            sessionId
-        } = context;
+    const {
+        sock,
+        jid,
+        sender,
+        pushName,
+        isGroup,
+        sessionId
+    } = context;
+
+    // =========================================
+    // SECURITY: OWNER DM ONLY
+    // =========================================
 
     if (isGroup) {
-        await sock.sendMessage(jid, {
-            text: '🔒 Pou sekirite, voye kòmand .settings la nan prive bot la.'
-        });
-        return;
+        console.log('[SETTINGS BLOCKED] Group access denied');
+        return false;
     }
 
     const settings = settingsStore.readSettings(sessionId);
-    const userName = pushName || 'User';
+
+    const ownerNumber = String(
+        settings.ownerNumber ||
+        config.OWNER_NUMBER ||
+        ''
+    ).replace(/\D/g, '');
+
+    const senderNumber = String(
+        sender || ''
+    ).split('@')[0].split(':')[0].replace(/\D/g, '');
+
+    if (!ownerNumber || senderNumber !== ownerNumber) {
+        console.log('[SETTINGS BLOCKED] Unauthorized DM access');
+        return false;
+    }
+
+    // =========================================
+    // AUTHORIZED OWNER
+    // =========================================
+
+    const userName = pushName || 'Owner';
     const userNumber = getPhoneNumber(sender);
 
-    // Premye mesaj: logo ak enfòmasyon paramèt yo.
     const settingsMessage = buildSettingsMessage(
         settings,
         userName,
@@ -148,20 +61,13 @@ async function sendSettings(context) {
         });
     }
 
-    // Jenere kòd aksè a avèk sèvis ki deja nan pwojè a.
     const access = panelAccessService.createAccessCode(
-    sender,
-    sessionId
-);
-
-    const ownerNumber =
-        settings.ownerNumber ||
-        config.OWNER_NUMBER ||
-        'Pa konfigire';
+        sender,
+        sessionId
+    );
 
     const panelUrl = getPanelUrl();
 
-    // Dezyèm mesaj: enfòmasyon koneksyon ak bouton COPY CODE.
     const loginMessage = buildLoginMessage(
         ownerNumber,
         access.code,
@@ -181,22 +87,16 @@ async function sendSettings(context) {
         ]
     });
 
-    // Twazyèm mesaj: eksplikasyon pou itilizatè a.
     const instructionMessage =
 `To change your bot's settings, please click on the web link in the message above and go to the web page.
 
 Use the ownerNumber and password provided in the message above to change your settings.
 
-After submitting the settings on the web, your bot will be updated with the new settings within three minutes. ✅`;
+After submitting the settings on the web, your bot will be updated with the new settings within three minutes.`;
 
     await sock.sendMessage(jid, {
         text: instructionMessage
     });
-}
 
-module.exports = {
-    sendSettings,
-    getPanelUrl,
-    buildSettingsMessage,
-    buildLoginMessage
-};
+    return true;
+}
