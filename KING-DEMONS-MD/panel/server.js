@@ -22,6 +22,8 @@ const session = require("express-session");
 const panelAccessService =
     require("../service/panelAccessService");
 
+const commandRegistry = require("../commands");
+
 const settingsStore =
     require("../src/settingsStore");
 
@@ -920,6 +922,7 @@ app.post("/api/bot/resume", requirePanelAccess, (req, res) => {
     }
 });
 
+
 // =========================================
 // REAL SYSTEM MONITORING
 // =========================================
@@ -928,8 +931,7 @@ app.get("/api/system/status", (req, res) => {
     try {
         const sessions = connectionManager.getAllSessions();
 
-        const runtimeOK =
-            process.uptime() > 0;
+        const runtimeOK = process.uptime() > 0;
 
         const coreEngineOK =
             typeof connectionManager.startConnection === "function" &&
@@ -950,23 +952,35 @@ app.get("/api/system/status", (req, res) => {
             item => item.connected === true
         ).length;
 
-        const checks = [
-            runtimeOK,
-            coreEngineOK,
-            featureEngineOK,
-            integrityOK
-        ];
-
-        const passed = checks.filter(Boolean).length;
-
-        // Sa se pousantaj verifikasyon aktyèl, pa estatistik istorik uptime.
-        const availability = Math.round(
-            (passed / checks.length) * 100
+        // Count available command files.
+        const commandsDirectory = path.join(
+            __dirname,
+            "../commands"
         );
+
+        const commandFiles = fs.readdirSync(commandsDirectory)
+            .filter(file =>
+                file.endsWith(".js") &&
+                file !== "index.js"
+            );
+
+        // Count commands successfully loaded by the real loader.
+        const loadedCommands = commandRegistry.getCommands();
+
+        const totalCommands = commandFiles.length;
+        const activeCommands = loadedCommands.length;
+
+        const availability = totalCommands > 0
+            ? Math.round(
+                (activeCommands / totalCommands) * 100
+            )
+            : 0;
 
         return res.json({
             success: true,
             availability,
+            activeCommands,
+            totalCommands,
             runtime: runtimeOK,
             integrity: integrityOK,
             coreEngine: coreEngineOK,
