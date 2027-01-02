@@ -178,6 +178,11 @@ async function loadPublicSystemStatus() {
     }
 }
 
+// START PUBLIC SYSTEM MONITORING
+document.addEventListener("DOMContentLoaded", () => {
+    loadPublicSystemStatus();
+});
+
 /* HELPERS */
 
 function getValue(id, fallback = "") {
