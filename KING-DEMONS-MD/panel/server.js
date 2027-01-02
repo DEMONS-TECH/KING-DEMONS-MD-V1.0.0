@@ -476,8 +476,9 @@ app.post("/api/access/redeem", async (req, res) => {
 
         // Compare the submitted number with the number
         // associated with the access code.
-        const storedNumber = access.jid
+                const storedNumber = access.jid
             .split("@")[0]
+            .split(":")[0]
             .replace(/\D/g, "");
 
         if (
